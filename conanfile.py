@@ -5,6 +5,7 @@ This recipe builds the package from the sources in this repository. It is used f
 packaging/conan-center/, which downloads release archives instead.
 """
 import os
+import re
 
 from conan import ConanFile
 from conan.errors import ConanInvalidConfiguration
@@ -62,9 +63,13 @@ class LibsolaceConan(ConanFile):
         if self.version:
             return
         try:
-            self.version = Git(self, self.recipe_folder).run("describe --tags --always").lstrip("v")
+            describe = Git(self, self.recipe_folder).run("describe --tags --always").lstrip("v")
         except Exception:
             self.version = "0.0.0"
+            return
+        # `git describe` appends -<commits since tag>-g<hash>. Join those with a dot so that Conan compares the
+        # commit count as a number: as one string, 0.4.1-9-gabc would sort after 0.4.1-14-gdef.
+        self.version = re.sub(r"-(\d+)-g([0-9a-f]+)$", r"-\1.g\2", describe)
 
     def config_options(self):
         if self.settings.os == "Windows":
@@ -104,7 +109,8 @@ class LibsolaceConan(ConanFile):
         if self._with_tests and can_run(self):
             cmake.build(target="test_solace")
             # Run ctest directly so a failing run prints the test output, not just an exit code.
-            cmake.ctest(cli_args=["--output-on-failure"])
+            # The timeout turns a hung test into a failure that shows its output.
+            cmake.ctest(cli_args=["--output-on-failure", "--timeout", "300"])
 
     def package(self):
         cmake = CMake(self)
