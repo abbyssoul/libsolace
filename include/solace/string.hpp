@@ -332,7 +332,7 @@ public:  // Basic collection operations:
 public:
 
 	/** The <b>empty</b> string. */
-    static String const  Empty;
+    static String const  Empty;  // Defined inline after the class: a DLL can not export data implicitly.
 
     /** @see Iterable::forEach */
     template<typename F>
@@ -351,6 +351,9 @@ private:
     MemoryResource      _buffer;
     size_type           _size{0};
 };
+
+// Constant-initialised: the default constructor is constexpr and allocates nothing.
+inline String const String::Empty{};
 
 
 inline

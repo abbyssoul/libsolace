@@ -47,9 +47,9 @@ class Version {
 public:
     using value_type = uint32;
 
-    static const StringView::value_type NumberSeparator;
-    static const StringView::value_type ReleaseSeparator;
-    static const StringView::value_type BuildSeparator;
+    static constexpr StringView::value_type NumberSeparator = '.';
+    static constexpr StringView::value_type ReleaseSeparator = '-';
+    static constexpr StringView::value_type BuildSeparator = '+';
 
 public:
 	//!< The major version, to be incremented on incompatible changes.

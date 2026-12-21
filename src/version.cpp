@@ -36,9 +36,6 @@
 using namespace Solace;
 
 
-const StringView::value_type Version::NumberSeparator{'.'};
-const StringView::value_type Version::ReleaseSeparator{'-'};
-const StringView::value_type Version::BuildSeparator{'+'};
 
 
 Version

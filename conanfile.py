@@ -115,5 +115,8 @@ class LibsolaceConan(ConanFile):
         self.cpp_info.set_property("cmake_file_name", "libsolace")
         self.cpp_info.set_property("cmake_target_name", "libsolace::libsolace")
         self.cpp_info.libs = ["solace"]
+        if self.options.shared:
+            # Users of the DLL must import its data symbols (see SOLACE_DATA_API).
+            self.cpp_info.defines.append("SOLACE_SHARED")
         if self.settings.os in ["Linux", "FreeBSD"]:
             self.cpp_info.system_libs.append("m")

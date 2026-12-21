@@ -42,6 +42,12 @@ set(SOURCE_FILES
         )
 
 add_library(${PROJECT_NAME} ${SOURCE_FILES})
+
+# A shared build marks its data symbols for DLL export/import (see SOLACE_DATA_API).
+get_target_property(SOLACE_LIBRARY_TYPE ${PROJECT_NAME} TYPE)
+if (SOLACE_LIBRARY_TYPE STREQUAL "SHARED_LIBRARY")
+  target_compile_definitions(${PROJECT_NAME} PUBLIC SOLACE_SHARED)
+endif()
 target_include_directories(${PROJECT_NAME} PUBLIC
         $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/include>
         $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>)

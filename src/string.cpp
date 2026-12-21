@@ -23,8 +23,6 @@
 using namespace Solace;
 
 
-const String String::Empty{};
-
 
 Result<String, Error>
 Solace::makeString(StringView str) {

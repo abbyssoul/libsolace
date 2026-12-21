@@ -113,12 +113,12 @@ public:  // Static methods
 	 * Default delimiter used form string representation of the path
 	 * Note: might be different from platform delimiter
 	 */
-    static const StringView Delimiter;
+    static constexpr StringLiteral Delimiter{"/"};
 
     /**
      * Root path object
      */
-    static const Path Root;
+    SOLACE_DATA_API static const Path Root;
 
     /**
      * Parse a path object from a string.

@@ -39,7 +39,7 @@ inline constexpr AtomValue DefaultCategory = atom("default");
 /** Category of system errors.
  * System error are error originating from operating system calls.
  */
-extern const AtomValue SystemCategory;
+inline constexpr AtomValue SystemCategory = atom("posix");
 
 
 enum class BasicError : int {

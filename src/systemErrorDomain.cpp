@@ -29,8 +29,6 @@
 using namespace Solace;
 
 
-const AtomValue Solace::SystemCategory = atom("posix");
-
 namespace /*anonymous*/ {
 
 struct SystemErrorDomain final

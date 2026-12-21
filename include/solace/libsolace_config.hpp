@@ -126,6 +126,20 @@
 #endif
 
 
+//! Export/import of data symbols from a Windows DLL. CMAKE_WINDOWS_EXPORT_ALL_SYMBOLS exports functions only:
+//! variables must be marked. SOLACE_SHARED is set for the library and its users when it is built shared;
+//! CMake defines solace_EXPORTS while building the library itself.
+#if defined(_WIN32) && defined(SOLACE_SHARED)
+#if defined(solace_EXPORTS)
+#define SOLACE_DATA_API __declspec(dllexport)
+#else
+#define SOLACE_DATA_API __declspec(dllimport)
+#endif
+#else
+#define SOLACE_DATA_API
+#endif
+
+
 //! Pointer aliasing hint: no other pointer refers to the same object.
 #if defined(_MSC_VER)
 #define SOLACE_RESTRICT __restrict

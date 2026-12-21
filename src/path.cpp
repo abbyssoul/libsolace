@@ -24,7 +24,6 @@
 using namespace Solace;
 
 
-const StringView Path::Delimiter("/");
 const StringView SelfRef(".");
 const StringView ParentRef("..");
 
@@ -308,7 +307,7 @@ StringView
 Path::getBasename() const {
     auto const nbComponents = _components.size();
     return (nbComponents == 1 && _components[0].empty())
-            ? Delimiter
+            ? StringView{Delimiter}
             : (nbComponents == 0
                ? String::Empty
                : _components[nbComponents - 1]).view();
