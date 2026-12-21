@@ -263,7 +263,7 @@ TEST_F(TestArray, testNonPods) {
             EXPECT_EQ(NonPodStruct::STR_DEFAULT, array[i].str);
         }
 
-        decltype(NonPodStruct::iValue) count = ZERO;
+        decltype(NonPodStruct::iValue) count = 0;
         for (auto &i : array) {
             EXPECT_EQ(NonPodStruct::IVALUE_DEFAULT, i.iValue);
             EXPECT_EQ(NonPodStruct::STR_DEFAULT, i.str);
@@ -729,7 +729,7 @@ TEST_F(TestArray, testForEach_byValueConversion) {
         acc += x;
     });
 
-    EXPECT_FLOAT_EQ(21.0, acc);
+    EXPECT_DOUBLE_EQ(21.0, acc);
 }
 
 TEST_F(TestArray, testForEachIndexed) {

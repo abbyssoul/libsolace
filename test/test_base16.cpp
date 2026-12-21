@@ -105,10 +105,11 @@ TEST(TestBase16, encodingView) {
 	auto const plainText = StringLiteral{"This is test message we want to encode"};
 	auto const cipherText = StringLiteral{"546869732069732074657374206d6573736167652077652077616e7420746f20656e636f6465"};
 
-	uint32 j = 0;
+	StringView::size_type j = 0;
 	for (auto i : base16Encode(plainText.view())) {
-		EXPECT_EQ(cipherText.substring(j, j+2).view(), i.data());
-		j += 2;
+		auto const next = narrow_cast<StringView::size_type>(j + 2);
+		EXPECT_EQ(cipherText.substring(j, next).view(), i.data());
+		j = next;
 	}
 
 	EXPECT_EQ(cipherText.size(), j);

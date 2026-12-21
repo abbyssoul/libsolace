@@ -535,10 +535,10 @@ TEST_F(TestResult, testThenChaining) {
     // Error chain
     Result<int, PimitiveType> badResult = Err<PimitiveType>(18);
 
-    auto alsoNotGood = badResult.then([](int r) { return Ok<float>(r / 2); });
+    auto alsoNotGood = badResult.then([](int r) { return Ok<float>(static_cast<float>(r) / 2); });
     EXPECT_TRUE(alsoNotGood.isError());
 
-    auto stillNotGood = alsoNotGood.then([](int r) { return Ok<int>(r + 21); });
+    auto stillNotGood = alsoNotGood.then([](float r) { return Ok<int>(static_cast<int>(r) + 21); });
     EXPECT_TRUE(stillNotGood.isError());
 
     auto recovered = stillNotGood.orElse([](const PimitiveType& x) { return Ok<int>(x.value + 2); });
@@ -552,8 +552,8 @@ TEST_F(TestResult, testThenComposition) {
     Result<int, SimpleType> initialResult = Ok<int>(112);
 
     Result<std::function<int()>, SimpleType> finalResult = initialResult
-            .then([](int x)     { return Ok<float32>(x / 10); })
-            .then([](float32 x) { return Ok<int>( floor(x) + 30); })
+            .then([](int x)     { return Ok<float32>(static_cast<float32>(x / 10)); })
+            .then([](float32 x) { return Ok<int>(static_cast<int>(floor(x)) + 30); })
             .then([](int x)     { return Ok<std::function<int()>>([x]() noexcept { return (1 + x); }); });
 
     EXPECT_TRUE(finalResult.isOk());
@@ -575,8 +575,8 @@ TEST_F(TestResult, testThenComposition_cv) {
     Result<int, SimpleType> initialResult = Ok<int>(112);
 
     Result<std::function<int()>, SimpleType> finalResult = initialResult
-            .then([](int x)     { return Ok<float32>(x / 10); })
-            .then([](float32 x) { return Ok<int>(floor(x) + 30); })
+            .then([](int x)     { return Ok<float32>(static_cast<float32>(x / 10)); })
+            .then([](float32 x) { return Ok<int>(static_cast<int>(floor(x)) + 30); })
 			.then([](int x)     { return Ok<std::function<int()>>([x]() noexcept { return (1 + x); }); });
 
     EXPECT_TRUE(finalResult.isOk());

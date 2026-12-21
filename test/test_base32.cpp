@@ -168,11 +168,12 @@ TEST(TestBase32Hex, encodingView) {
 	auto const plainText = wrapMemory(messageData);
 	auto const cipherText = StringLiteral{"9M4E2MR0UI3E8A215N4G===="};
 
-	uint32 j = 0;
+	StringView::size_type j = 0;
 	for (auto i : base32hexEncode(plainText)) {
 		ASSERT_GT(i.size(), 0U);
-		EXPECT_EQ(cipherText.substring(j, j + i.size()).view(), i.data());
-		j += i.size();
+		auto const next = narrow_cast<StringView::size_type>(j + i.size());
+		EXPECT_EQ(cipherText.substring(j, next).view(), i.data());
+		j = next;
 	}
 
 	EXPECT_EQ(cipherText.size(), j);
@@ -183,11 +184,12 @@ TEST(TestBase32Hex, decodingView) {
 	auto plainText = StringLiteral{"AHK6ISP0D5PI0T35EDQ20RB5EDPM2PR541RMA83NC5N7883KDSG6ARJ3DTI6A==="};
 	auto cipherText = StringLiteral{"This is test message we want to encode"};
 
-	uint32 j = 0;
+	StringView::size_type j = 0;
 	for (auto const i : base32hexDecode(plainText.view())) {
 		ASSERT_GT(i.size(), 0U);
-		EXPECT_EQ(cipherText.substring(j, j + i.size()).view(), i.data());
-		j += i.size();
+		auto const next = narrow_cast<StringView::size_type>(j + i.size());
+		EXPECT_EQ(cipherText.substring(j, next).view(), i.data());
+		j = next;
 	}
 
 	EXPECT_EQ(cipherText.size(), j);

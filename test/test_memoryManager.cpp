@@ -22,9 +22,47 @@
 #include <solace/exception.hpp>
 #include <gtest/gtest.h>
 
+#if defined(SOLACE_PLATFORM_WIN)
+#include <windows.h>
+#else
 #include <unistd.h>
+#endif
 
 using namespace Solace;
+
+namespace /*anonymous*/ {
+
+// Native page size and physical page count, queried independently of MemoryManager.
+#if defined(SOLACE_PLATFORM_WIN)
+MemoryManager::size_type
+nativePageSize() {
+	auto info = SYSTEM_INFO{};
+	GetSystemInfo(&info);
+
+	return static_cast<MemoryManager::size_type>(info.dwPageSize);
+}
+
+MemoryManager::size_type
+nativePageCount() {
+	auto status = MEMORYSTATUSEX{};
+	status.dwLength = sizeof(status);
+	GlobalMemoryStatusEx(&status);
+
+	return static_cast<MemoryManager::size_type>(status.ullTotalPhys / nativePageSize());
+}
+#else
+MemoryManager::size_type
+nativePageSize() {
+	return static_cast<MemoryManager::size_type>(sysconf(_SC_PAGESIZE));
+}
+
+MemoryManager::size_type
+nativePageCount() {
+	return static_cast<MemoryManager::size_type>(sysconf(_SC_PHYS_PAGES));
+}
+#endif
+
+}  // anonymous namespace
 
 
 TEST(TestMemoryManager, testConstruction) {
@@ -49,15 +87,17 @@ TEST(TestMemoryManager, testConstruction) {
 TEST(TestMemoryManager, testNativePageSize) {
     MemoryManager test(1024);
 
+#if !defined(SOLACE_PLATFORM_WIN)
 	EXPECT_EQ(static_cast<MemoryManager::size_type>(getpagesize()), test.getPageSize());
-	EXPECT_EQ(static_cast<MemoryManager::size_type>(sysconf(_SC_PAGESIZE)), test.getPageSize());
+#endif
+	EXPECT_EQ(nativePageSize(), test.getPageSize());
 }
 
 
 TEST(TestMemoryManager, testNativePageCount) {
     MemoryManager test(1024);
 
-	EXPECT_EQ(static_cast<MemoryManager::size_type>(sysconf(_SC_PHYS_PAGES)), test.getNbPages());
+	EXPECT_EQ(nativePageCount(), test.getNbPages());
 
     #ifdef SOLACE_PLATFORM_LINUX
     // NOTE: This is a pretty stupid test as number of avaliable pages changes all the time!

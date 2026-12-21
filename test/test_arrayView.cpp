@@ -935,7 +935,7 @@ TEST_F(TestArrayView, testForEach_byValueConversion) {
         acc += x;
     });
 
-    EXPECT_FLOAT_EQ(21.0, acc);
+    EXPECT_DOUBLE_EQ(21.0, acc);
 }
 
 
