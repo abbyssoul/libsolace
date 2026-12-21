@@ -414,7 +414,7 @@ TEST_F(TestOptional, testGetFromNoneRaises) {
 }
 
 TEST_F(TestOptional, testOrElse) {
-    const SimpleType test(2, 0.0f, 2);
+    const SimpleType test(2, 0, 2);
     const SimpleType testElse(321, -1, 5);
 
     auto v1 = Optional<SimpleType>(test);

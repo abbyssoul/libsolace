@@ -40,16 +40,45 @@ using namespace Solace;
 
 namespace /* anonymous */ {
 
+// POSIX reports a bad name with EINVAL. The Windows CRT treats a null name as a contract violation and
+// terminates the process (0xC0000409), so names are checked before they reach it.
+bool
+isValidName(char const* name) noexcept {
+	return (name != nullptr) && (*name != '\0') && (std::strchr(name, '=') == nullptr);
+}
+
+int
+failWith(int errorCode) noexcept {
+	errno = errorCode;
+
+	return -1;
+}
+
 int setenv(char const* name, char const* value, int replace) {
+	if (!isValidName(name) || value == nullptr) {
+		return failWith(EINVAL);
+	}
+
+	// _putenv_s deletes a variable given an empty value: the CRT environment can not hold an empty one.
+	if (*value == '\0') {
+		return failWith(EINVAL);
+	}
+
 	if (!replace && std::getenv(name) != nullptr) {
 		return 0;
 	}
 
-	return (_putenv_s(name, value) == 0) ? 0 : -1;
+	auto const err = _putenv_s(name, value);
+	return (err == 0) ? 0 : failWith(err);
 }
 
 int unsetenv(char const* name) {
-	return (_putenv_s(name, "") == 0) ? 0 : -1;
+	if (!isValidName(name)) {
+		return failWith(EINVAL);
+	}
+
+	auto const err = _putenv_s(name, "");
+	return (err == 0) ? 0 : failWith(err);
 }
 
 int clearenv() {

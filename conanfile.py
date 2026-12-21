@@ -103,7 +103,8 @@ class LibsolaceConan(ConanFile):
 
         if self._with_tests and can_run(self):
             cmake.build(target="test_solace")
-            cmake.test()
+            # Run ctest directly so a failing run prints the test output, not just an exit code.
+            cmake.ctest(cli_args=["--output-on-failure"])
 
     def package(self):
         cmake = CMake(self)

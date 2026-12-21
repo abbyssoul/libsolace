@@ -110,10 +110,16 @@ TEST(TestProcessEnv, testSetEmptyString) {
     auto env = Env{};
 
     EXPECT_TRUE(env.get(name).isNone());
+#if defined(SOLACE_PLATFORM_WIN)
+    // The Windows CRT environment can not hold an empty value: refused rather than silently unset.
+    EXPECT_TRUE(env.set(name, StringView{}).isError());
+    EXPECT_TRUE(env.get(name).isNone());
+#else
     EXPECT_TRUE(env.set(name, StringView{}).isOk());
     EXPECT_TRUE(env.get(name).isSome());
     EXPECT_TRUE(env.unset(name).isOk());
     EXPECT_TRUE(env.get(name).isNone());
+#endif
 }
 
 TEST(TestProcessEnv, testIteration) {
