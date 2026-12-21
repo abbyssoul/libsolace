@@ -4,6 +4,13 @@ include(CheckCXXCompilerFlag)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED on)
 
+# MSVC takes a different set of flags: everything below this block is for GCC and Clang.
+if (MSVC)
+    add_compile_options(/W4 /permissive- /Zc:__cplusplus /Zc:preprocessor /utf-8 /EHsc)
+    add_compile_definitions(_CRT_SECURE_NO_WARNINGS NOMINMAX WIN32_LEAN_AND_MEAN)
+    return()
+endif()
+
 # Checks for optional extra compiler options
 check_cxx_compiler_flag("-fvtable-verify" WITH_VTABLE_VERIFY)
 check_cxx_compiler_flag("-fstack-protector" WITH_STACK_PROTECTOR)

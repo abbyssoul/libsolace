@@ -187,12 +187,12 @@ TEST_F(TestArray, testMove) {
 }
 
 TEST_F(TestArray, testBasics) {
-    std::vector<uint> def(TEST_SIZE_1);
+    std::vector<uint32> def(TEST_SIZE_1);
     for (auto const& i : def) {
         EXPECT_EQ(0U, i);
     }
 
-	auto maybeArray = makeArray<uint>(TEST_SIZE_0);
+	auto maybeArray = makeArray<uint32>(TEST_SIZE_0);
 	ASSERT_TRUE(maybeArray.isOk());
 
 	auto& array = maybeArray.unwrap();
@@ -203,16 +203,16 @@ TEST_F(TestArray, testBasics) {
         EXPECT_EQ(0U, array[i]);
     }
 
-    uint count = 0;
+    uint32 count = 0;
     for (auto i = array.begin(), end = array.end(); i != end; ++i) {
         EXPECT_EQ(0U, *i);
 
         *i = count++;
     }
-    EXPECT_EQ(static_cast<Array<uint>::size_type>(count), array.size());
+    EXPECT_EQ(static_cast<Array<uint32>::size_type>(count), array.size());
 
     for (auto i = ZERO, end = array.size(); i < end; ++i) {
-        EXPECT_EQ(static_cast<uint>(i), array[i]);
+        EXPECT_EQ(static_cast<uint32>(i), array[i]);
     }
 
     // TODO(abbyssoul): Test access pass end!!

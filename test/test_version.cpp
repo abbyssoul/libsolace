@@ -238,6 +238,24 @@ TEST(TestVersion, testParsing) {
     }
 }
 
+
+TEST(TestVersion, parsingRejectsMalformedNumbers) {
+    // Found by fuzzing: numbers used to be parsed with strtoul, which reads past the end of a StringView
+    char const notTerminated[] = {'1', '.', '2', '.', '3'};
+    auto const parsed = Version::parse(StringView{notTerminated, sizeof(notTerminated)});
+    ASSERT_TRUE(parsed.isOk());
+    EXPECT_EQ(Version(1, 2, 3), parsed.unwrap());
+
+    EXPECT_TRUE(Version::parse("1.----------------").isError());
+    EXPECT_TRUE(Version::parse("-1.2.3").isError());
+    EXPECT_TRUE(Version::parse(" 1.2.3").isError());
+    EXPECT_TRUE(Version::parse("+1.2.3").isError());
+    EXPECT_TRUE(Version::parse("1x.2.3").isError());
+    EXPECT_TRUE(Version::parse("1.2.").isError());
+    EXPECT_TRUE(Version::parse("4294967296.0.0").isError());  // Does not fit uint32
+    EXPECT_TRUE(Version::parse("4294967295.0.0").isOk());
+}
+
 /**
 	* Test consistency of parsing and toString implementation
 	*/
@@ -269,26 +287,26 @@ TEST(TestVersion, testParsing_and_ToString_are_consistent) {
 	* Test consistency of parsing and toString implementation
 */
 TEST(TestVersion, testContainerReq) {
-    constexpr static uint kTestSetSize = 32;
+    constexpr static uint32 kTestSetSize = 32;
 	auto maybeVec = makeVector<Version>(kTestSetSize);
 	ASSERT_TRUE(maybeVec.isOk());
 
 	Vector<Version>& versions = maybeVec.unwrap();
 
-    for (uint i = 0; i < kTestSetSize; ++i) {
+    for (uint32 i = 0; i < kTestSetSize; ++i) {
         versions.emplace_back(i, i % 3, 2*i + 1);
     }
 
-    for (uint i = 0; i < kTestSetSize; ++i) {
+    for (uint32 i = 0; i < kTestSetSize; ++i) {
         EXPECT_EQ(Version(i, i % 3, 2*i + 1), versions[i]);
     }
 
     versions.clear();
-    for (uint i = 0; i < kTestSetSize; ++i) {
+    for (uint32 i = 0; i < kTestSetSize; ++i) {
 		versions.emplace_back(2*i + 1, i, i % 3, StringLiteral{}, "Some-tags");
     }
 
-    for (uint i = 0; i < kTestSetSize; ++i) {
+    for (uint32 i = 0; i < kTestSetSize; ++i) {
 		EXPECT_EQ(Version(2*i + 1, i, i % 3, StringLiteral{}, "Some-tags"), versions[i]);
     }
 }

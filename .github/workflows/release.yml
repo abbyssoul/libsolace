@@ -1,0 +1,119 @@
+name: Release
+
+# Runs when a release tag (vX.Y.Z) is pushed:
+#  1. Builds and tests the Conan package on every supported platform.
+#  2. Optionally uploads the packages to your own Conan remote
+#     (set the CONAN_REMOTE_URL variable and the CONAN_LOGIN_USERNAME / CONAN_PASSWORD secrets).
+#  3. Optionally opens a pull request adding the version to ConanCenter (conan-io/conan-center-index)
+#     (set the CONAN_CENTER_PR variable to 'true' and the CCI_TOKEN secret; see packaging/conan-center/README.md).
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+env:
+  VERSION: ${{ github.ref_name }}
+
+jobs:
+  packages:
+    name: Package ${{ matrix.config.name }}${{ matrix.shared && ' shared' || '' }}
+    runs-on: ${{ matrix.config.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        config:
+          - { name: Linux x86_64 GCC, runner: ubuntu-24.04 }
+          - { name: Linux arm64 GCC,  runner: ubuntu-24.04-arm }
+          - { name: macOS arm64,      runner: macos-15 }
+          - { name: macOS x86_64,     runner: macos-15-intel }
+        shared: [false, true]
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+
+      - run: python -m pip install --upgrade conan
+      - run: conan profile detect --force
+
+      - name: Build, test and package
+        run: >
+          conan create . --version "${VERSION#v}" --build=missing
+          -s build_type=Release
+          -o "&:shared=${{ matrix.shared && 'True' || 'False' }}"
+
+      - name: Upload to Conan remote
+        if: vars.CONAN_REMOTE_URL != ''
+        env:
+          CONAN_LOGIN_USERNAME_SOLACE: ${{ secrets.CONAN_LOGIN_USERNAME }}
+          CONAN_PASSWORD_SOLACE: ${{ secrets.CONAN_PASSWORD }}
+        run: |
+          conan remote add solace "${{ vars.CONAN_REMOTE_URL }}"
+          conan upload "libsolace/${VERSION#v}" --remote solace --confirm
+
+  conan-center:
+    name: Open ConanCenter pull request
+    needs: packages
+    if: vars.CONAN_CENTER_PR == 'true'
+    runs-on: ubuntu-24.04
+    env:
+      GH_TOKEN: ${{ secrets.CCI_TOKEN }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: libsolace
+
+      # A treeless partial clone (not a shallow one) so the branch can be pushed to the fork.
+      - name: Check out conan-center-index
+        uses: actions/checkout@v7
+        with:
+          repository: conan-io/conan-center-index
+          ref: master
+          path: cci
+          fetch-depth: 0
+          filter: tree:0
+          persist-credentials: false
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+
+      - run: python -m pip install --upgrade conan
+      - run: conan profile detect --force
+
+      - name: Branch from master
+        working-directory: cci
+        run: git checkout -B "libsolace-${VERSION#v}"
+
+      - name: Update the recipe
+        run: |
+          python libsolace/packaging/conan-center/add_version.py \
+            --cci cci \
+            --recipe libsolace/packaging/conan-center/all \
+            --version "${VERSION#v}" \
+            --url "https://github.com/${{ github.repository }}/archive/${VERSION}.zip"
+
+      - name: Test the updated recipe
+        run: conan create cci/recipes/libsolace/all --version "${VERSION#v}" --build=missing
+
+      - name: Open pull request
+        working-directory: cci
+        run: |
+          branch="libsolace-${VERSION#v}"
+          git config user.name "${{ github.actor }}"
+          git config user.email "${{ github.actor }}@users.noreply.github.com"
+          git add recipes/libsolace
+          git commit -m "libsolace: add version ${VERSION#v}"
+          git push --force "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository_owner }}/conan-center-index.git" "HEAD:refs/heads/$branch"
+          if [ -n "$(gh pr list --repo conan-io/conan-center-index --head "$branch" --state open --json number --jq '.[].number')" ]; then
+            echo "A pull request for $branch is already open; the push above updated it."
+            exit 0
+          fi
+          gh pr create --repo conan-io/conan-center-index \
+            --head "${{ github.repository_owner }}:$branch" \
+            --title "libsolace: add version ${VERSION#v}" \
+            --body "Adds libsolace ${VERSION#v}: https://github.com/${{ github.repository }}/releases/tag/${VERSION}"

@@ -1,0 +1,105 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Build the Conan package, run the unit tests and the test_package on every supported platform.
+  build:
+    name: ${{ matrix.config.name }} ${{ matrix.build_type }}${{ matrix.shared && ' shared' || '' }}
+    runs-on: ${{ matrix.config.runner }}
+    # Windows support is new and has not passed CI yet: report failures without failing the workflow.
+    continue-on-error: ${{ matrix.config.experimental || false }}
+    strategy:
+      fail-fast: false
+      matrix:
+        config:
+          - { name: Linux x86_64 GCC,    runner: ubuntu-24.04,     cc: gcc,   cxx: g++ }
+          - { name: Linux x86_64 Clang,  runner: ubuntu-24.04,     cc: clang, cxx: clang++ }
+          - { name: Linux arm64 GCC,     runner: ubuntu-24.04-arm, cc: gcc,   cxx: g++ }
+          - { name: macOS arm64,         runner: macos-15 }
+          - { name: macOS x86_64,        runner: macos-15-intel }
+          - { name: Windows x86_64 MSVC, runner: windows-2025,     experimental: true }
+          - { name: Windows arm64 MSVC,  runner: windows-11-arm,   experimental: true }
+        build_type: [Release, Debug]
+        shared: [false]
+        include:
+          # One shared-library build per OS
+          - config: { name: Linux x86_64 GCC, runner: ubuntu-24.04, cc: gcc, cxx: g++ }
+            build_type: Release
+            shared: true
+          - config: { name: macOS arm64, runner: macos-15 }
+            build_type: Release
+            shared: true
+          - config: { name: Windows x86_64 MSVC, runner: windows-2025, experimental: true }
+            build_type: Release
+            shared: true
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+
+      - name: Install Conan
+        run: python -m pip install --upgrade conan
+
+      - name: Select compiler
+        if: matrix.config.cc
+        shell: bash
+        run: |
+          echo "CC=${{ matrix.config.cc }}" >> "$GITHUB_ENV"
+          echo "CXX=${{ matrix.config.cxx }}" >> "$GITHUB_ENV"
+
+      - name: Detect Conan profile
+        run: conan profile detect --force
+
+      - name: Cache Conan packages
+        uses: actions/cache@v6
+        with:
+          path: ~/.conan2/p
+          key: conan-${{ matrix.config.runner }}-${{ matrix.config.cxx }}-${{ matrix.build_type }}-${{ hashFiles('conanfile.py') }}
+          restore-keys: conan-${{ matrix.config.runner }}-${{ matrix.config.cxx }}-${{ matrix.build_type }}-
+
+      - name: Build, test and package
+        shell: bash
+        run: >
+          conan create . --build=missing
+          -s build_type=${{ matrix.build_type }}
+          -s compiler.cppstd=17
+          -o "&:shared=${{ matrix.shared && 'True' || 'False' }}"
+
+  # Debug build with AddressSanitizer and UndefinedBehaviorSanitizer.
+  sanitizers:
+    name: Sanitizers (Linux Clang)
+    runs-on: ubuntu-24.04
+    env:
+      CC: clang
+      CXX: clang++
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - run: python -m pip install --upgrade conan
+      - run: conan profile detect --force
+      - name: Install dependencies
+        run: conan install . --output-folder=build --build=missing -s build_type=Debug -s compiler.cppstd=17
+      - name: Configure
+        run: >
+          cmake -S . -B build
+          -DCMAKE_TOOLCHAIN_FILE=build/conan_toolchain.cmake
+          -DCMAKE_BUILD_TYPE=Debug -DSANITIZE=ON
+      - name: Build tests
+        run: cmake --build build --target test_solace -j
+      - name: Run tests
+        run: ctest --test-dir build --output-on-failure

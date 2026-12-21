@@ -24,9 +24,14 @@
 #include "solace/error.hpp"
 #include "solace/posixErrorDomain.hpp"
 
-#include <cstring>		// memcmp
-#include <algorithm>    // std::min/max
-#include <sys/mman.h>   // mlock/munlock
+#include <cstring>  // memcmp
+#include <algorithm>  // std::min/max
+
+#if defined(SOLACE_PLATFORM_WIN)
+#include <windows.h>  // VirtualLock/VirtualUnlock
+#else
+#include <sys/mman.h>  // mlock/munlock
+#endif
 
 
 using namespace Solace;
@@ -61,16 +66,26 @@ MemoryView::slice(size_type from, size_type to) const noexcept {
 
 Result<MemoryView::Lock, Error>
 MemoryView::lock() {
+#if defined(SOLACE_PLATFORM_WIN)
+	if (!VirtualLock(const_cast<MutableMemoryAddress>(dataAddress()), size())) {
+		return makeError(GenericError::NOMEM, "VirtualLock");
+	}
+#else
     if (mlock(dataAddress(), size()) < 0) {
 		return makeErrno("mlock");
     }
+#endif
 
 	return {types::okTag, in_place, *this};
 }
 
 
 MemoryView::Lock::~Lock() {
+#if defined(SOLACE_PLATFORM_WIN)
+	VirtualUnlock(const_cast<MutableMemoryAddress>(_lockedMem.dataAddress()), _lockedMem.size());
+#else
     munlock(_lockedMem.dataAddress(), _lockedMem.size());
+#endif
 	// NOTE(abbyssoul): What can we do if we failed to unlock?
 //    if ( res < 0) {
 //        // TODO(abbyssoul): shold use ErrnoException

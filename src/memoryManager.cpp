@@ -21,8 +21,13 @@
 #include "solace/memoryManager.hpp"
 #include "solace/posixErrorDomain.hpp"
 
-#include <unistd.h>
 #include <cstdlib>
+
+#if defined(SOLACE_PLATFORM_WIN)
+#include <windows.h>
+#else
+#include <unistd.h>
+#endif
 
 
 using namespace Solace;
@@ -50,11 +55,45 @@ MemoryManager& MemoryManager::swap(MemoryManager& rhs) noexcept {
 }
 
 
+#if defined(SOLACE_PLATFORM_WIN)
+
+namespace /* anonymous */ {
+
+MEMORYSTATUSEX
+memoryStatus() {
+	auto status = MEMORYSTATUSEX{};
+	status.dwLength = sizeof(status);
+	assertTrue(GlobalMemoryStatusEx(&status) != 0, "GlobalMemoryStatusEx");
+
+	return status;
+}
+
+}  // anonymous namespace
+
+
+MemoryManager::size_type MemoryManager::getPageSize() const {
+	auto info = SYSTEM_INFO{};
+	GetSystemInfo(&info);
+
+	return narrow_cast<size_type>(info.dwPageSize);
+}
+
+
+MemoryManager::size_type MemoryManager::getNbPages() const {
+	return narrow_cast<size_type>(memoryStatus().ullTotalPhys / getPageSize());
+}
+
+
+MemoryManager::size_type MemoryManager::getNbAvailablePages() const {
+	return narrow_cast<size_type>(memoryStatus().ullAvailPhys / getPageSize());
+}
+
+#else
+
 MemoryManager::size_type MemoryManager::getPageSize() const {
 	auto const res = sysconf(_SC_PAGESIZE);
 	assertErrno(res >= 0, "sysconf(_SC_PAGESIZE)");
 
-//    auto const res = getpagesize();
 	return narrow_cast<size_type>(res);
 }
 
@@ -78,6 +117,8 @@ MemoryManager::size_type MemoryManager::getNbAvailablePages() const {
     return 0;
 #endif
 }
+
+#endif  // SOLACE_PLATFORM_WIN
 
 
 void

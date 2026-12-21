@@ -29,7 +29,7 @@ protected:
 
     class MockDisposer : public MemoryResource::Disposer {
     public:
-        MockDisposer(uint count) :
+        MockDisposer(uint32 count) :
             _count(count)
         {}
 
@@ -39,9 +39,9 @@ protected:
             --_count;
         }
 
-        uint count() const noexcept { return _count; }
+        uint32 count() const noexcept { return _count; }
     private:
-        mutable uint _count{};
+        mutable uint32 _count{};
     };
 };
 

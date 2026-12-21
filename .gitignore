@@ -10,6 +10,16 @@ Makefile
 test_package/__pycache__/*
 test_package/build/*
 
+# Conan 2 generated presets
+CMakeUserPresets.json
+
+# libFuzzer outputs
+crash-*
+leak-*
+timeout-*
+oom-*
+slow-unit-*
+
 # VS Code
 .vscode/
 

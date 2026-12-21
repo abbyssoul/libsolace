@@ -57,7 +57,7 @@ TEST(TestHashingSHA1, hashAx1000) {
 
     char message[] = "a";
     auto messageBuffer = wrapMemory(message, sizeof(message) - 1);
-    for (uint i = 0; i < 1000; ++i) {
+    for (uint32 i = 0; i < 1000; ++i) {
         hash.update(messageBuffer);
     }
 

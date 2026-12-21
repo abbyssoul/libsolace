@@ -1,31 +1,29 @@
 # libsolace [![C++ standard][c++-standard-shield]][c++-standard-link] [![License][license-shield]][license-link]
 ---
-[![TravisCI][travis-shield]][travis-link]
-![Unit tests (Linux/MacOS)][gh-action-unit-tests-badge]
+[![CI][gh-action-ci-badge]][gh-action-ci-link]
+[![Fuzz][gh-action-fuzz-badge]][gh-action-fuzz-link]
 
 [![Codecov][codecov-shield]][codecov-link]
 [![Coverity][coverity-shield]][coverity-link]
 [![Coverage Status][coveralls-shield]][coveralls-link]
-[![LGTM][LGTM-shield]][LGTM-link]
-[![Download][conan-central-shield]][conan-central-latest]
+[![ConanCenter][conan-central-shield]][conan-central-latest]
 
 [c++-standard-shield]: https://img.shields.io/badge/c%2B%2B-14/17/20-blue.svg
 [c++-standard-link]: https://en.wikipedia.org/wiki/C%2B%2B#Standardization
 [license-shield]: https://img.shields.io/badge/License-Apache%202.0-blue.svg
 [license-link]: https://opensource.org/licenses/Apache-2.0
-[travis-shield]: https://travis-ci.org/abbyssoul/libsolace.png?branch=master
-[travis-link]: https://travis-ci.org/abbyssoul/libsolace
 [codecov-shield]: https://codecov.io/gh/abbyssoul/libsolace/branch/master/graph/badge.svg
 [codecov-link]: https://codecov.io/gh/abbyssoul/libsolace
 [coverity-shield]: https://scan.coverity.com/projects/9728/badge.svg
 [coverity-link]: https://scan.coverity.com/projects/abbyssoul-libsolace
 [coveralls-shield]: https://coveralls.io/repos/github/abbyssoul/libsolace/badge.svg?branch=master
 [coveralls-link]: https://coveralls.io/github/abbyssoul/libsolace?branch=master
-[LGTM-shield]: https://img.shields.io/lgtm/grade/cpp/github/abbyssoul/libsolace.svg
-[LGTM-link]: https://lgtm.com/projects/g/abbyssoul/libsolace/alerts/
-[conan-central-shield]: https://api.bintray.com/packages/conan/conan-center/libsolace%3A_/images/download.svg
-[conan-central-latest]: https://bintray.com/conan/conan-center/libsolace%3A_/_latestVersion
-[gh-action-unit-tests-badge]: https://github.com/abbyssoul/libsolace/workflows/Unit%20tests%20(Linux/MacOS)/badge.svg
+[conan-central-shield]: https://img.shields.io/conan/v/libsolace
+[conan-central-latest]: https://conan.io/center/recipes/libsolace
+[gh-action-ci-badge]: https://github.com/abbyssoul/libsolace/actions/workflows/ci.yml/badge.svg
+[gh-action-ci-link]: https://github.com/abbyssoul/libsolace/actions/workflows/ci.yml
+[gh-action-fuzz-badge]: https://github.com/abbyssoul/libsolace/actions/workflows/fuzz.yml/badge.svg
+[gh-action-fuzz-link]: https://github.com/abbyssoul/libsolace/actions/workflows/fuzz.yml
 
 
 libSolace is a _library_ to help to build a mission-critical application.
@@ -56,13 +54,25 @@ This library needs to be installed on your system in order to be used. There are
  - You can install a pre-built version via your system package manager such as deb/apt if it is available in your system repository.
 
 ## Consuming library with Conan
-The library is available via [Conan](https://conan.io/) package manager. Add this to your project `conanfile.txt`:
+The library is available on [ConanCenter][conan-central-latest] for [Conan 2](https://conan.io/). Add it to your project's `conanfile.txt`:
 ```
 [requires]
-libsolace/0.3.9
+libsolace/0.4.1
+
+[generators]
+CMakeDeps
+CMakeToolchain
 ```
 
-Please check the latest available [binary version][conan-central-latest].
+and link the CMake target it provides:
+```cmake
+find_package(libsolace REQUIRED CONFIG)
+target_link_libraries(my_app PRIVATE libsolace::libsolace)
+```
+
+Please check the latest available [version][conan-central-latest].
+To build and test the package from a source checkout, run `conan create .`.
+Release publishing is described in [packaging/conan-center/README.md](packaging/conan-center/README.md).
 
 
 ## Building from sources
@@ -85,7 +95,7 @@ To install build tools on Debian based Linux distribution:
 sudo apt update -qq
 sudo apt install cmake doxygen python-pip valgrind ggcov
 python3 -m pip install cpplint conan -U
-conan profile new default --detect
+conan profile detect
 ```
 
 

@@ -339,7 +339,7 @@ TEST_F(TestArrayView, dataTypeNotFitting) {
 
 /*
 TEST_F(TestArrayView, testBasics) {
-    ArrayView<uint> array(TEST_SIZE_0);
+    ArrayView<uint32> array(TEST_SIZE_0);
 
     EXPECT_TRUE(!array.empty());
     EXPECT_EQ(TEST_SIZE_0, array.size());
@@ -348,16 +348,16 @@ TEST_F(TestArrayView, testBasics) {
         EXPECT_EQ(0U, array[i]);
     }
 
-    uint count = 0;
+    uint32 count = 0;
     for (auto i = array.begin(), end = array.end(); i != end; ++i) {
         EXPECT_EQ(0U, *i);
 
         *i = count++;
     }
-    EXPECT_EQ(static_cast<ArrayView<uint>::size_type>(count), array.size());
+    EXPECT_EQ(static_cast<ArrayView<uint32>::size_type>(count), array.size());
 
     for (auto i = ZERO, end = array.size(); i < end; ++i) {
-        EXPECT_EQ(static_cast<uint>(i), array[i]);
+        EXPECT_EQ(static_cast<uint32>(i), array[i]);
     }
 
     // TODO(abbyssoul): Test access pass end!!
@@ -937,7 +937,7 @@ TEST_F(TestArrayView, testForEachIndexed) {
     const ArrayView<int> array{baseArray};
     bool allEq = true;
 
-    array.forEach([&allEq](ArrayView<int>::size_type i, uint x) {
+    array.forEach([&allEq](ArrayView<int>::size_type i, uint32 x) {
         allEq &= (i + 1 == x);
     });
 

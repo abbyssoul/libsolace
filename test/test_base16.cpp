@@ -105,7 +105,7 @@ TEST(TestBase16, encodingView) {
 	auto const plainText = StringLiteral{"This is test message we want to encode"};
 	auto const cipherText = StringLiteral{"546869732069732074657374206d6573736167652077652077616e7420746f20656e636f6465"};
 
-	uint j = 0;
+	uint32 j = 0;
 	for (auto i : base16Encode(plainText.view())) {
 		EXPECT_EQ(cipherText.substring(j, j+2).view(), i.data());
 		j += 2;
@@ -206,7 +206,7 @@ TEST(TestBase16, decodingView) {
 	auto plainText = StringLiteral{"546869732069732074657374206d6573736167652077652077616e7420746f20656e636f6465"};
 	auto cipherText = wrapMemory("This is test message we want to encode", 38);
 
-	uint j = 0;
+	uint32 j = 0;
 	for (auto const i : base16Decode(plainText.view())) {
 		auto frame = i.data();
 		ASSERT_EQ(1U, frame.size());
@@ -221,7 +221,7 @@ TEST(TestBase16, decodingView) {
 TEST(TestBase16, decodingViewOddNumber) {
 	auto plainText = StringView{"54686"};
 
-	uint j = 0;
+	uint32 j = 0;
 	for (auto const i : base16Decode(plainText.view())) {
 		(void)i;
 		j += 1;

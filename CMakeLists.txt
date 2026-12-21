@@ -10,10 +10,22 @@ option(COVERAGE "Generate coverage data" OFF)
 option(SANITIZE "Enable 'sanitize' compiler flag" OFF)
 option(PROFILE "Enable profile information" OFF)
 option(PKG_CONFIG "Enable installation of pkgconfig file" OFF)
+option(SOLACE_BUILD_TESTS "Build unit tests (requires GTest)" ON)
+option(SOLACE_BUILD_EXAMPLES "Build examples" ON)
+option(SOLACE_BUILD_FUZZERS "Build libFuzzer fuzz targets (requires Clang)" OFF)
+
+# A shared library on Windows exports every symbol: the sources carry no export annotations.
+set(CMAKE_WINDOWS_EXPORT_ALL_SYMBOLS ON)
 
 # Include common compile flag
 include(cmake/compile_flags.cmake)
 include(GNUInstallDirs)
+
+# Fuzzing instruments the library too, so that libFuzzer gets coverage feedback from it.
+if (SOLACE_BUILD_FUZZERS)
+    add_compile_options(-fsanitize=fuzzer-no-link,address,undefined -fno-omit-frame-pointer)
+    add_link_options(-fsanitize=address,undefined)
+endif()
 
 # Configure the project:
 configure_file(lib${PROJECT_NAME}.pc.in lib${PROJECT_NAME}.pc @ONLY)
@@ -21,11 +33,20 @@ configure_file(lib${PROJECT_NAME}.pc.in lib${PROJECT_NAME}.pc @ONLY)
 # ---------------------------------
 # Build project dependencies
 # ---------------------------------
-include_directories(include)
-
 add_subdirectory(src)
-add_subdirectory(test EXCLUDE_FROM_ALL)
-add_subdirectory(examples EXCLUDE_FROM_ALL)
+
+if (SOLACE_BUILD_TESTS)
+  enable_testing()
+  add_subdirectory(test EXCLUDE_FROM_ALL)
+endif()
+
+if (SOLACE_BUILD_EXAMPLES)
+  add_subdirectory(examples EXCLUDE_FROM_ALL)
+endif()
+
+if (SOLACE_BUILD_FUZZERS)
+  add_subdirectory(fuzz)
+endif()
 
 # Install include headers
 install(DIRECTORY include/ DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})

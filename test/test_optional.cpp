@@ -567,7 +567,7 @@ TEST_F(TestOptional, optionalPointer) {
         virtual StringView getSome() const noexcept = 0;
     };
 
-    auto getMaybe = [](uint i) noexcept -> Optional<Dummy*> {
+    auto getMaybe = [](uint32 i) noexcept -> Optional<Dummy*> {
         return (i < 12)
                 ? Optional<Dummy*>{}
                 : Optional<Dummy*>{nullptr};

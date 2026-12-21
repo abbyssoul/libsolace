@@ -22,16 +22,45 @@
 #include "solace/posixErrorDomain.hpp"
 
 
+#include <cerrno>
 #include <cstdlib>
 #include <cstring>
 
+#if !defined(SOLACE_PLATFORM_WIN)
 #include <unistd.h>
+#endif
 
 
 using namespace Solace;
 
 
-#ifdef __APPLE__
+#if defined(SOLACE_PLATFORM_WIN)
+// The Windows CRT has no setenv/unsetenv/clearenv: implement them on top of _putenv_s.
+#define environ _environ
+
+namespace /* anonymous */ {
+
+int setenv(char const* name, char const* value, int replace) {
+	if (!replace && std::getenv(name) != nullptr) {
+		return 0;
+	}
+
+	return (_putenv_s(name, value) == 0) ? 0 : -1;
+}
+
+int unsetenv(char const* name) {
+	return (_putenv_s(name, "") == 0) ? 0 : -1;
+}
+
+int clearenv() {
+	errno = ENOSYS;
+
+	return -1;
+}
+
+}  // anonymous namespace
+
+#elif defined(__APPLE__)
 # include <crt_externs.h>
 # define environ (*_NSGetEnviron())
 int clearenv(void) {
@@ -127,7 +156,7 @@ Result<void, Error> Env::unset(StringView name) noexcept {
 // cppcheck-suppress unusedFunction
 Result<void, Error>
 Env::clear() noexcept {
-    return (clearenv())
+    return (clearenv() == 0)
         ? none
         : Result<void, Error>{makeErrno("clearenv")};
 }

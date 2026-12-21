@@ -41,8 +41,8 @@ TEST(TestUUID, testRandom) {
         id = makeRandomUUID();
     }
 
-    for (uint i = 0; i < RandomSampleSize; ++i) {
-        for (uint j = i + 1; j < RandomSampleSize; ++j) {
+    for (uint32 i = 0; i < RandomSampleSize; ++i) {
+        for (uint32 j = i + 1; j < RandomSampleSize; ++j) {
 			EXPECT_NE(ids[i], ids[j]);
         }
     }
@@ -170,8 +170,17 @@ TEST(TestUUID, testParsable) {
 }
 
 
+TEST(TestUUID, parsingRequiresDashesInPlace) {
+    // Found by fuzzing: misplaced dashes used to read past the end of the input
+    EXPECT_TRUE(UUID::parse("123e4567-e89b-12d3-a912-426654-a4564").isError());
+    EXPECT_TRUE(UUID::parse("123e4567e89b-12d3-a456-4266554400000").isError());
+    EXPECT_TRUE(UUID::parse("123e4567-e89b-12d3-a456-42665544000-").isError());
+    EXPECT_TRUE(UUID::parse("------------------------------------").isError());
+}
+
+
 TEST(TestUUID, testParsing_and_ToString_are_consistent) {
-    for (uint i = 0; i < RandomSampleSize; ++i) {
+    for (uint32 i = 0; i < RandomSampleSize; ++i) {
         auto const r0 = makeRandomUUID();
         auto parseResult = UUID::parse(r0.toString().view());
         EXPECT_TRUE(parseResult.isOk());

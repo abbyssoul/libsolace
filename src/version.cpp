@@ -24,6 +24,7 @@
 #include "solace/libsolace_config.hpp"		// Defines compile time version
 
 #include <cstdlib>
+#include <limits>
 
 
 #define SOLACE_VERSION_MAJOR 0
@@ -103,36 +104,91 @@ Version::toString() const {
 }
 
 
+namespace /* anonymous */ {
+
+/// Number parsed from the start of a string, and the number of digits it took.
+struct LeadingNumber {
+	Version::value_type		value;
+	StringView::size_type	nbDigits;
+};
+
+
+/**
+ * Parse the decimal digits at the start of a string.
+ * @return The number, or none if the string does not start with a digit or the number does not fit value_type.
+ */
+Optional<LeadingNumber>
+parseLeadingNumber(StringView str) noexcept {
+	constexpr auto MaxValue = std::numeric_limits<Version::value_type>::max();
+
+	Version::value_type value = 0;
+	StringView::size_type nbDigits = 0;
+	for (auto const c : str) {
+		if (c < '0' || c > '9') {
+			break;
+		}
+
+		auto const digit = static_cast<Version::value_type>(c - '0');
+		if (value > (MaxValue - digit) / 10) {
+			return none;
+		}
+
+		value = value * 10 + digit;
+		++nbDigits;
+	}
+
+	if (nbDigits == 0) {
+		return none;
+	}
+
+	return LeadingNumber{value, nbDigits};
+}
+
+}  // anonymous namespace
+
+
 Result<Version, Error>
 Version::parse(StringView str) noexcept {
-    value_type majorVersion;
-    value_type minorVersion;
-    value_type patchVersion;
+    value_type majorVersion{};
+    value_type minorVersion{};
+    value_type patchVersion{};
 
     StringView afterPatch;
     StringView::size_type splitIndex = 0;
+    bool isValid = true;
     str.split(NumberSeparator, [&](StringView split) {
-        if (splitIndex == 0) {
-            majorVersion = std::strtoul(split.data(), nullptr, 10);
-            ++splitIndex;
-        } else if (splitIndex == 1) {
-            minorVersion = std::strtoul(split.data(), nullptr, 10);
-            ++splitIndex;
-        } else if (splitIndex == 2) {
-            char* patchEnd;
-            patchVersion = std::strtoul(split.data(), &patchEnd, 10);
-
-            if (patchEnd != str.end()) {
-                ptrdiff_t dist = str.end() - patchEnd;
-                afterPatch = StringView(patchEnd,
-                                        narrow_cast<StringView::size_type>(dist));
-            }
-
-            ++splitIndex;
+        if (!isValid || splitIndex > 2) {
+            return;
         }
+
+        auto const maybeNumber = parseLeadingNumber(split);
+        if (!maybeNumber) {
+            isValid = false;
+            return;
+        }
+
+        auto const number = *maybeNumber;
+        if (splitIndex < 2 && number.nbDigits != split.size()) {  // Major and minor must be all digits
+            isValid = false;
+            return;
+        }
+
+        if (splitIndex == 0) {
+            majorVersion = number.value;
+        } else if (splitIndex == 1) {
+            minorVersion = number.value;
+        } else {
+            patchVersion = number.value;
+
+            // Everything after the patch number: pre-release and build metadata
+            auto const patchEnd = split.data() + number.nbDigits;
+            afterPatch = StringView{patchEnd, narrow_cast<StringView::size_type>(str.end() - patchEnd)};
+        }
+
+        ++splitIndex;
     });
 
-    if (splitIndex < 3) {
+    if (!isValid || splitIndex < 3) {
 		return makeError(BasicError::InvalidInput, "Version::parse()");
     }
 

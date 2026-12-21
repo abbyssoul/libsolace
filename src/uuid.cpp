@@ -130,19 +130,27 @@ UUID::parse(StringView const& str) {
 		return makeError(SystemErrors::NODATA, "UUID::parse()");
     }
 
+    // Canonical form: 8-4-4-4-12 hex digits, with dashes at offsets 8, 13, 18 and 23.
     byte data[StaticSize];
-    byte* dest = data;
-    const char* src = str.data();
-    for (size_type i = 0; i < StringSize; ++i) {
-        if (src[i] != '-') {
-			auto maybeByte = base16DecodeByte(src[i], src[i + 1]);
-			if (!maybeByte) {
-				return maybeByte.moveError();
-			}
+    size_type nbBytes = 0;
+    auto const src = str.data();
+    for (size_type i = 0; i < StringSize; ) {
+        if (i == 8 || i == 13 || i == 18 || i == 23) {
+            if (src[i] != '-') {
+                return makeError(BasicError::InvalidInput, "UUID::parse(): expected '-'");
+            }
 
-			*(dest++) = *maybeByte;
             i += 1;
+            continue;
         }
+
+        auto maybeByte = base16DecodeByte(src[i], src[i + 1]);
+        if (!maybeByte) {
+            return maybeByte.moveError();
+        }
+
+        data[nbBytes++] = *maybeByte;
+        i += 2;
     }
 
     return Ok(makeUUID(wrapMemory(data)));
