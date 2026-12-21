@@ -12,6 +12,7 @@
  *	@brief		Implementation of Murmur3 hashing algorithm.
  ******************************************************************************/
 #include "solace/hashing/murmur3.hpp"
+#include "solace/details/byteOrder.hpp"
 
 using namespace Solace;
 using namespace Solace::hashing;
@@ -54,15 +55,15 @@ inline uint64 rotl64(uint64 x, int8 r) {
 #endif  // !defined(_MSC_VER)
 
 //-----------------------------------------------------------------------------
-// Block read - if your platform needs to do endian-swapping or can only
-// handle aligned reads, do the conversion here
+// Block read: MurmurHash3 is defined over little-endian words. The input may be unaligned, so load through memcpy
+// rather than dereferencing the word pointer; this also gives the same hash on big-endian hosts.
 
 FORCE_INLINE uint32 getblock32(const uint32* p, int i) {
-    return p[i];
+    return details::loadLE<uint32>(reinterpret_cast<byte const*>(p + i));
 }
 
 FORCE_INLINE uint64 getblock64(const uint64* p, int i) {
-    return p[i];
+    return details::loadLE<uint64>(reinterpret_cast<byte const*>(p + i));
 }
 
 //-----------------------------------------------------------------------------

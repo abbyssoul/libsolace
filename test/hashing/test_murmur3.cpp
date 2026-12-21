@@ -22,6 +22,8 @@
 
 #include <gtest/gtest.h>
 
+#include <cstring>  // memcpy
+
 using namespace Solace;
 using namespace Solace::hashing;
 
@@ -117,6 +119,20 @@ TEST(TestHashingMurmur3, hashNumbers32) {
     char message[] = "12345678901234567890123456789012345678901234567890123456789012345678901234567890";
     EXPECT_EQ(std::initializer_list<byte>({0xf8, 0xe0, 0x52, 0x87}),
                             Murmur3_32(0).update(wrapMemory(message, sizeof(message) - 1)).digest());
+}
+
+TEST(TestHashingMurmur3, unalignedInputHashesTheSame) {
+	char const message[] = "12345678901234567890123456789012345678901234567890123456789012345678901234567890";
+	constexpr auto length = sizeof(message) - 1;
+
+	// Same bytes at an odd address: block reads must not depend on alignment.
+	char shifted[sizeof(message) + 1];
+	std::memcpy(shifted + 1, message, length);
+
+	EXPECT_EQ(Murmur3_32(0).update(wrapMemory(message, length)).digest(),
+			  Murmur3_32(0).update(wrapMemory(shifted + 1, length)).digest());
+	EXPECT_EQ(Murmur3_128(0).update(wrapMemory(message, length)).digest(),
+			  Murmur3_128(0).update(wrapMemory(shifted + 1, length)).digest());
 }
 
 TEST(TestHashingMurmur3, hashNumbers128) {

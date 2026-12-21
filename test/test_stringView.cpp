@@ -483,3 +483,49 @@ TEST(TestStringView, viewSize) {
 	EXPECT_EQ(0U, StringView{}.view().size());
 	EXPECT_EQ(5U, StringView{"hello"}.view().size());
 }
+
+
+TEST(TestStringView, compareToIsLexicographic) {
+	// Differing lengths: the first differing byte decides, not the length.
+	EXPECT_GT(StringView{"z"}.compareTo("aa"), 0);
+	EXPECT_LT(StringView{"aa"}.compareTo("z"), 0);
+
+	// A proper prefix comes first.
+	EXPECT_LT(StringView{"ab"}.compareTo("abc"), 0);
+	EXPECT_GT(StringView{"abc"}.compareTo("ab"), 0);
+
+	// Comparing with an empty view must not index into it.
+	EXPECT_GT(StringView{"ab"}.compareTo(StringView{}), 0);
+	EXPECT_LT(StringView{}.compareTo("ab"), 0);
+	EXPECT_EQ(0, StringView{}.compareTo(StringView{}));
+	EXPECT_EQ(0, StringView{"same"}.compareTo("same"));
+
+	// Bytes compare unsigned, so UTF-8 sorts after ASCII.
+	EXPECT_GT(StringView{"\xD0\xBF"}.compareTo("z"), 0);
+}
+
+TEST(TestStringView, emptyNeedleMatchesNothing) {
+	auto const source = StringView{"Hello"};
+
+	EXPECT_TRUE(source.indexOf(StringView{}).isNone());
+	EXPECT_TRUE(source.indexOf("").isNone());
+	EXPECT_TRUE(source.lastIndexOf(StringView{}).isNone());
+	EXPECT_TRUE(source.lastIndexOf("").isNone());
+}
+
+TEST(TestStringView, searchFindsEveryOccurrence) {
+	auto const source = StringView{"abcabcab"};
+
+	EXPECT_EQ(0, source.indexOf("abc").get());
+	EXPECT_EQ(3, source.indexOf("abc", 1).get());
+	EXPECT_EQ(5, source.indexOf("cab", 3).get());
+	EXPECT_TRUE(source.indexOf("abc", 4).isNone());
+	EXPECT_EQ(6, source.indexOf("ab", 6).get());
+
+	EXPECT_EQ(3, source.lastIndexOf("abc").get());
+	EXPECT_EQ(6, source.lastIndexOf("ab").get());
+	EXPECT_TRUE(source.lastIndexOf("abc", 4).isNone());
+	EXPECT_EQ(7, source.lastIndexOf('b').get());
+	EXPECT_EQ(0, source.indexOf('a').get());
+	EXPECT_EQ(3, source.indexOf('a', 1).get());
+}

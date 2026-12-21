@@ -290,6 +290,12 @@ protected:
 	/// Read min(remaining(), limit) bytes into dest. @return Number of bytes read.
 	Result<size_type, Error>  readUpto(MemoryView::MutableMemoryAddress dest, size_type limit) noexcept;
 
+private:
+
+	/// Read an unsigned word stored in the given byte order. Leaves value unchanged on failure.
+	template <bool BigEndian, typename T>
+	Result<void, Error>  readWord(T& value) noexcept;
+
 protected:
 
     size_type           _position{};

@@ -20,7 +20,7 @@
  ******************************************************************************/
 #include "solace/hashing/sha1.hpp"
 
-#include <cstring>  // memcpy
+#include "hashing/blockHash.hpp"
 
 
 using namespace Solace;
@@ -29,21 +29,14 @@ using namespace Solace::hashing;
 static const StringLiteral SHA_1_NAME = "SHA1";
 
 
-static const byte sha1_padding[64] = {
- 0x80, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
-};
 
 
 SOLACE_NO_SANITIZE("unsigned-integer-overflow")
 void sha1_process(Sha1::State& ctx, byte const data[64]) {
     uint32 temp, W[16], A, B, C, D, E;
 
-    ByteReader reader{wrapMemory(data, 64)};
-    for (auto& x : W) {
-        reader.readBE(x);
+    for (uint32 i = 0; i < 16; ++i) {
+        W[i] = details::loadBE<uint32>(data + 4 * i);
     }
 
 
@@ -182,40 +175,9 @@ void sha1_process(Sha1::State& ctx, byte const data[64]) {
 
 
 void sha1_update(Sha1::State& ctx, const byte input[], Sha1::size_type ilen) {
-	if (ilen == 0) {
-        return;
-	}
-
-	uint32 left = ctx.total[0] & 0x3F;
-	Sha1::size_type const fill = 64 - left;
-
-    // 64-bit byte count kept as two 32-bit words; carry the low word into the high one.
-    auto const ilen64 = static_cast<uint64>(ilen);
-    auto const ilenLow = static_cast<uint32>(ilen64 & 0xFFFFFFFF);
-    ctx.total[0] += ilenLow;
-    ctx.total[1] += static_cast<uint32>(ilen64 >> 32);
-
-    if (ctx.total[0] < ilenLow)
-        ctx.total[1]++;
-
-    if (left && ilen >= fill) {
-        memcpy((ctx.buffer + left), input, fill);
-        sha1_process(ctx, ctx.buffer);
-
-        input += fill;
-        ilen  -= fill;
-        left = 0;
-    }
-
-    while (ilen >= 64) {
-        sha1_process(ctx, input);
-        input += 64;
-        ilen  -= 64;
-    }
-
-    if (ilen > 0) {
-        memcpy((ctx.buffer + left), input, ilen);
-    }
+	block::bufferBlocks(ctx.total, ctx.buffer, input, ilen, [&ctx](byte const* chunk) {
+		sha1_process(ctx, chunk);
+	});
 }
 
 
@@ -248,25 +210,12 @@ HashingAlgorithm& Sha1::update(MemoryView input) {
 
 
 MessageDigest Sha1::digest() {
-    uint32 const high = (_state.total[0] >> 29) | (_state.total[1] <<  3);
-    uint32 const low = (_state.total[0] <<  3);
+	block::appendPaddingAndLength<true>(_state.total, [this](byte const* data, auto size) {
+		sha1_update(_state, data, size);
+	});
 
-    auto msglen = ByteBuffer<8>{};
-    auto msgLenWriter = ByteWriter{msglen};
-    msgLenWriter.writeBE(high);
-    msgLenWriter.writeBE(low);
+	byte result[20];
+	block::storeWords<true>(result, _state.state);
 
-    uint32 const last = _state.total[0] & 0x3F;
-    uint32 const padn = (last < 56) ? (56 - last) : (120 - last);
-
-    sha1_update(_state, sha1_padding, padn);
-    sha1_update(_state, msglen.data().begin(), msglen.size());
-
-    auto result = ByteBuffer<20>{};
-    auto writer = ByteWriter{result};
-    for (auto s : _state.state) {
-        writer.writeBE(s);
-    }
-
-    return MessageDigest(result.data());
+	return MessageDigest{wrapMemory(result)};
 }

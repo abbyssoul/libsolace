@@ -25,6 +25,7 @@ set(TEST_SOURCE_FILES
         test_base64.cpp
         test_byteBuffer.cpp
         test_byteReader.cpp
+        test_byteOrder.cpp
         test_byteWriter.cpp
         test_uuid.cpp
         test_char.cpp

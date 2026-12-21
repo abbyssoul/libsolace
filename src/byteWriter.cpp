@@ -20,9 +20,9 @@
  ******************************************************************************/
 #include "solace/byteWriter.hpp"
 #include "solace/posixErrorDomain.hpp"
+#include "solace/details/byteOrder.hpp"
 
 #include <cstring>  // memmove
-
 
 using namespace Solace;
 
@@ -71,125 +71,43 @@ ByteWriter::write(MemoryView::MemoryAddress srcAddr, size_type count) noexcept {
         return Ok();
     }
 
-	auto const pos = position();
-	auto destView = _storage.view().slice(pos, pos + count);
-	if (destView.size() < count) {  // Check we have enough space in the resulting slice
+	// position() <= limit() <= capacity(), so this one check keeps the copy inside the storage.
+	if (remaining() < count) {
 		return makeError(SystemErrors::Overflow, "ByteWriter::write()");
 	}
 
-	std::memmove(destView.dataAddress(), srcAddr, count);
+	std::memmove(_storage.view().begin() + _position, srcAddr, count);
+	_position += count;
+	extendTargetSize();
 
-    return advance(count);
+	return Ok();
 }
 
 
+template <bool BigEndian, typename T>
 Result<void, Error>
-ByteWriter::writeLE(uint16 value) noexcept {
-    constexpr auto valueSize = sizeof(value);
-    auto result = value;
+ByteWriter::writeWord(T value) noexcept {
+	if (remaining() < sizeof(T)) {
+		return makeError(SystemErrors::Overflow, "ByteWriter::write()");
+	}
 
-    if (isBigendian()) {
-        const byte* v = reinterpret_cast<byte*>(&value);
-        byte* const p = reinterpret_cast<byte*>(&result);
-        p[0] = v[valueSize - 1];
-        p[1] = v[valueSize - 2];
-    }
+	auto* const dest = _storage.view().begin() + _position;
+	if constexpr (BigEndian) {
+		details::storeBE(dest, value);
+	} else {
+		details::storeLE(dest, value);
+	}
+	_position += sizeof(T);
+	extendTargetSize();
 
-    return write(&result, valueSize);
+	return Ok();
 }
 
 
-Result<void, Error>
-ByteWriter::writeLE(uint32 value) noexcept {
-    constexpr auto valueSize = sizeof(value);
-    auto result = value;
+Result<void, Error> ByteWriter::writeLE(uint16 value) noexcept { return writeWord<false>(value); }
+Result<void, Error> ByteWriter::writeLE(uint32 value) noexcept { return writeWord<false>(value); }
+Result<void, Error> ByteWriter::writeLE(uint64 value) noexcept { return writeWord<false>(value); }
 
-    if (isBigendian()) {
-        const byte* v = reinterpret_cast<byte*>(&value);
-        byte* const p = reinterpret_cast<byte*>(&result);
-        p[0] = v[valueSize - 1];
-        p[1] = v[valueSize - 2];
-        p[2] = v[valueSize - 3];
-        p[3] = v[valueSize - 4];
-    }
-
-    return write(&result, valueSize);
-}
-
-
-Result<void, Error>
-ByteWriter::writeLE(uint64 value) noexcept {
-    constexpr auto valueSize = sizeof(value);
-    auto result = value;
-
-    if (isBigendian()) {
-        const byte* v = reinterpret_cast<byte*>(&value);
-        byte* const p = reinterpret_cast<byte*>(&result);
-        p[0] = v[valueSize - 1];
-        p[1] = v[valueSize - 2];
-        p[2] = v[valueSize - 3];
-        p[3] = v[valueSize - 4];
-        p[4] = v[valueSize - 5];
-        p[5] = v[valueSize - 6];
-        p[6] = v[valueSize - 7];
-        p[7] = v[valueSize - 8];
-    }
-
-    return write(&result, valueSize);
-}
-
-
-Result<void, Error>
-ByteWriter::writeBE(uint16 value) noexcept {
-    constexpr auto valueSize = sizeof(value);
-    auto result = value;
-
-    if (!isBigendian()) {
-        const byte* v = reinterpret_cast<byte*>(&value);
-        byte* const p = reinterpret_cast<byte*>(&result);
-        p[0] = v[1];
-        p[1] = v[0];
-    }
-
-    return write(&result, valueSize);
-}
-
-
-Result<void, Error>
-ByteWriter::writeBE(uint32 value) noexcept {
-    constexpr auto valueSize = sizeof(value);
-    auto result = value;
-
-    if (!isBigendian()) {
-        const byte* v = reinterpret_cast<byte*>(&value);
-        byte* const p = reinterpret_cast<byte*>(&result);
-        p[0] = v[valueSize - 1];
-        p[1] = v[valueSize - 2];
-        p[2] = v[valueSize - 3];
-        p[3] = v[valueSize - 4];
-    }
-
-    return write(&result, valueSize);
-}
-
-
-Result<void, Error>
-ByteWriter::writeBE(uint64 value) noexcept {
-    constexpr auto valueSize = sizeof(value);
-    auto result = value;
-
-    if (!isBigendian()) {
-        const byte* v = reinterpret_cast<byte*>(&value);
-        byte* const p = reinterpret_cast<byte*>(&result);
-        p[0] = v[valueSize - 1];
-        p[1] = v[valueSize - 2];
-        p[2] = v[valueSize - 3];
-        p[3] = v[valueSize - 4];
-        p[4] = v[valueSize - 5];
-        p[5] = v[valueSize - 6];
-        p[6] = v[valueSize - 7];
-        p[7] = v[valueSize - 8];
-    }
-
-    return write(&result, valueSize);
-}
+Result<void, Error> ByteWriter::writeBE(uint16 value) noexcept { return writeWord<true>(value); }
+Result<void, Error> ByteWriter::writeBE(uint32 value) noexcept { return writeWord<true>(value); }
+Result<void, Error> ByteWriter::writeBE(uint64 value) noexcept { return writeWord<true>(value); }

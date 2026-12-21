@@ -27,6 +27,7 @@
 #include "solace/utils.hpp"
 #include "solace/optional.hpp"
 #include "solace/result.hpp"
+#include "solace/details/byteOrder.hpp"
 
 
 namespace Solace {
@@ -35,10 +36,10 @@ namespace Solace {
 //;
 
 /**
- * Check if Runtime platform is big or little endian.
+ * Check if the platform is big or little endian. Known at compile time.
  * @return True if running on a big endian system.
  */
-bool isBigendian() noexcept;
+constexpr bool isBigendian() noexcept { return details::IsBigEndianHost; }
 
 
 /* Read-only view into a fixed-length raw memory buffer.

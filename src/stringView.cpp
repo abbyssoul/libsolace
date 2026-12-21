@@ -19,7 +19,7 @@
  ******************************************************************************/
 #include "solace/stringView.hpp"
 
-#include <cstring>      // strlen
+#include <cstring>      // strlen, memcmp, memchr
 #include <algorithm>    // std::min
 
 
@@ -37,34 +37,23 @@ StringView::StringView(const char* data) noexcept
 
 bool
 StringView::equals(StringView str) const noexcept {
-    auto const thisLen = size();
-    if (thisLen != str.size()) {
-        return false;
-    }
-
-    for (size_type i = 0; i < thisLen; ++i) {
-        if (_data[i] != str._data[i]) {
-            return false;
-        }
-    }
-
-    return true;
+	return (_size == str._size) &&
+			((_size == 0) || (_data == str._data) || (std::memcmp(_data, str._data, _size) == 0));
 }
 
 
 int
 StringView::compareTo(StringView x) const noexcept {
-    auto const thisSize = size();
-    auto const xSize = x.size();
+	// Lexicographic byte order: the first differing byte decides, otherwise the shorter view comes first.
+	auto const common = std::min(_size, x._size);
+	if (common != 0) {
+		auto const diff = std::memcmp(_data, x._data, common);
+		if (diff != 0) {
+			return diff;
+		}
+	}
 
-    if (thisSize > xSize) {
-        return charAt(xSize - 1);
-    } else if (thisSize < xSize) {
-        return -x.charAt(xSize - 1);
-    } else {  // thisSize == xSize
-        return strncmp(_data, x._data, thisSize);
-    }
-
+	return (_size < x._size) ? -1 : ((_size > x._size) ? 1 : 0);
 }
 
 
@@ -84,82 +73,79 @@ StringView::substring(size_type from, size_type to) const noexcept {
 
 Optional<StringView::size_type>
 StringView::indexOf(value_type ch, size_type fromIndex) const noexcept {
-    auto const thisSize = size();
-    if (thisSize < fromIndex) {
-        return none;
-    }
+	if (_size <= fromIndex) {
+		return none;
+	}
 
-    for (; fromIndex < thisSize; ++fromIndex) {
-        if (_data[fromIndex] == ch) {
-            return Optional<size_type>(fromIndex);
-        }
-    }
+	auto const* const found = static_cast<value_type const*>(std::memchr(_data + fromIndex, ch, _size - fromIndex));
+	if (found == nullptr) {
+		return none;
+	}
 
-    return none;
+	return Optional<size_type>{narrow_cast<size_type>(found - _data)};
 }
 
 
 Optional<StringView::size_type>
 StringView::indexOf(StringView str, size_type fromIndex) const noexcept {
-    auto const thisSize = size();
-    auto const strSize = str.size();
-
-	Optional<size_type> result{};
-	if ((thisSize < fromIndex) || (thisSize < strSize) || (thisSize < fromIndex + strSize)) {
-		return result;
-    }
-
-	size_type const rem = thisSize - strSize + 1;
-	for (; fromIndex < rem; ++fromIndex) {
-        if (_data[fromIndex] == str._data[0] &&
-            str.equals(substring(fromIndex, fromIndex + strSize))) {
-
-			result = fromIndex;
-			break;
-        }
-    }
-
-	return result;
-}
-
-Optional<StringView::size_type>
-StringView::lastIndexOf(StringView str, size_type fromIndex) const noexcept {
-    auto const thisSize = size();
-    auto const strSize = str.size();
-
-	Optional<size_type> result{};
-	if ((thisSize < fromIndex) || (thisSize < strSize) || (thisSize < fromIndex + strSize)) {
-		return result;
-    }
-
-	size_type const rem = thisSize - strSize + 1;
-	for (; fromIndex < rem; ++fromIndex) {
-        if (_data[fromIndex] == str._data[0] &&
-            str.equals(substring(fromIndex, fromIndex + strSize))) {
-			result = fromIndex;
-        }
-    }
-
-    return result;
-}
-
-Optional<StringView::size_type>
-StringView::lastIndexOf(value_type ch, size_type fromIndex) const noexcept {
-	auto const thisSize = size();
-
-	Optional<size_type> result{};
-	if (thisSize < fromIndex) {
-		return result;
+	auto const strSize = str.size();
+	// An empty needle matches nothing.
+	if (strSize == 0 || _size < strSize || _size - strSize < fromIndex) {
+		return none;
 	}
 
-	for (; fromIndex < thisSize; ++fromIndex) {
-		if (_data[fromIndex] == ch) {
-			result = Optional<size_type>(fromIndex);
+	// Indices are size_t: a size_type counter would wrap at the largest view size.
+	size_t const lastStart = _size - strSize;
+	for (size_t i = fromIndex; i <= lastStart; ++i) {
+		// memchr finds the next candidate first byte, memcmp confirms the rest.
+		auto const* const candidate = static_cast<value_type const*>(
+					std::memchr(_data + i, str._data[0], lastStart - i + 1));
+		if (candidate == nullptr) {
+			break;
+		}
+
+		i = static_cast<size_t>(candidate - _data);
+		if (std::memcmp(candidate + 1, str._data + 1, strSize - 1) == 0) {
+			return Optional<size_type>{narrow_cast<size_type>(i)};
 		}
 	}
 
-	return result;
+	return none;
 }
+
+
+Optional<StringView::size_type>
+StringView::lastIndexOf(StringView str, size_type fromIndex) const noexcept {
+	auto const strSize = str.size();
+	// An empty needle matches nothing.
+	if (strSize == 0 || _size < strSize || _size - strSize < fromIndex) {
+		return none;
+	}
+
+	// Scan backwards so the first match is the last one; stop at fromIndex.
+	for (size_t end = _size - strSize + 1; end > fromIndex; --end) {
+		auto const i = end - 1;
+		if (_data[i] == str._data[0] && std::memcmp(_data + i, str._data, strSize) == 0) {
+			return Optional<size_type>{narrow_cast<size_type>(i)};
+		}
+	}
+
+	return none;
+}
+
+
+Optional<StringView::size_type>
+StringView::lastIndexOf(value_type ch, size_type fromIndex) const noexcept {
+	// Scan backwards so the first match is the last one; stop at fromIndex.
+	for (size_t end = _size; end > fromIndex; --end) {
+		if (_data[end - 1] == ch) {
+			return Optional<size_type>{narrow_cast<size_type>(end - 1)};
+		}
+	}
+
+	return none;
+}
+
 
 bool
 StringView::startsWith(StringView prefix) const noexcept {

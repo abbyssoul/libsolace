@@ -20,6 +20,7 @@
  ******************************************************************************/
 #include "solace/byteReader.hpp"
 #include "solace/posixErrorDomain.hpp"
+#include "solace/details/byteOrder.hpp"
 
 #include <cstring>  // memmove
 
@@ -83,17 +84,15 @@ ByteReader::get(size_type pos) const noexcept {
 
 Result<void, Error>
 ByteReader::read(MemoryView::MutableMemoryAddress dest, size_type bytesToRead) noexcept {
+	// position() <= limit() <= capacity(), so this one check keeps the copy inside the storage.
 	if (remaining() < bytesToRead) {
 		return makeError(SystemErrors::Overflow, "ByteReader::read()");
 	}
 
-	auto srcView = _storage.view().slice(_position, _position + bytesToRead);
-	if (srcView.size() < bytesToRead) {
-		return makeError(SystemErrors::Overflow, "ByteReader::read()");
+	if (bytesToRead != 0) {
+		std::memmove(dest, _storage.view().begin() + _position, bytesToRead);
+		_position += bytesToRead;
 	}
-
-	std::memmove(dest, srcView.dataAddress(), bytesToRead);
-    _position += bytesToRead;
 
     return Ok();
 }
@@ -115,130 +114,42 @@ ByteReader::readUpto(MemoryView::MutableMemoryAddress dest, size_type limit) noe
 Result<void, Error>
 ByteReader::read(size_type offset, MutableMemoryView dest) const noexcept {
 	auto const bytesToRead = dest.size();
-    if (dest.size() < bytesToRead) {
+	// Written as a subtraction so that a large offset can not wrap around.
+	if (limit() < offset || limit() - offset < bytesToRead) {
 		return makeError(SystemErrors::Overflow, "ByteReader::read()");
     }
 
-	auto const readEnd = (offset + bytesToRead);
-	if (limit() < readEnd) {
-		return makeError(SystemErrors::Overflow, "ByteReader::read()");
-    }
-
-	auto srcAddress = _storage.view().slice(offset, readEnd);
-	if (srcAddress.size() < bytesToRead) {
-		return makeError(SystemErrors::Overflow, "ByteReader::read()");
+	if (bytesToRead != 0) {
+		std::memmove(dest.dataAddress(), _storage.view().begin() + offset, bytesToRead);
 	}
-
-	std::memmove(dest.dataAddress(), srcAddress.dataAddress(), bytesToRead);
 
     return Ok();
 }
 
 
+template <bool BigEndian, typename T>
 Result<void, Error>
-ByteReader::readLE(uint16& value) noexcept {
-    constexpr auto valueSize = sizeof(value);
-    return read(&value, valueSize)
-            .then([&]() {
-                if (isBigendian()) {
-                    auto result = value;
-                    byte const* v = reinterpret_cast<byte*>(&result);
-                    byte* const p = reinterpret_cast<byte*>(&value);
-                    p[0] = v[valueSize - 1];
-                    p[1] = v[valueSize - 2];
-                }
-            });
-}
+ByteReader::readWord(T& value) noexcept {
+	if (remaining() < sizeof(T)) {
+		return makeError(SystemErrors::Overflow, "ByteReader::read()");
+	}
 
-Result<void, Error>
-ByteReader::readLE(uint32& value) noexcept {
-    constexpr auto valueSize = sizeof(value);
-    return read(&value, valueSize)
-            .then([&]() {
-                if (isBigendian()) {
-                    auto result = value;
-                    const byte* v = reinterpret_cast<byte*>(&result);
-                    byte* const p = reinterpret_cast<byte*>(&value);
-                    p[0] = v[valueSize - 1];
-                    p[1] = v[valueSize - 2];
-                    p[2] = v[valueSize - 3];
-                    p[3] = v[valueSize - 4];
-                }
-            });
+	auto const* const src = _storage.view().begin() + _position;
+	if constexpr (BigEndian) {
+		value = details::loadBE<T>(src);
+	} else {
+		value = details::loadLE<T>(src);
+	}
+	_position += sizeof(T);
+
+	return Ok();
 }
 
 
-Result<void, Error>
-ByteReader::readLE(uint64& value) noexcept {
-    constexpr auto valueSize = sizeof(value);
-    return read(&value, valueSize)
-            .then([&]() {
-                if (isBigendian()) {
-                    auto result = value;
-                    const byte* v = reinterpret_cast<byte*>(&result);
-                    byte* const p = reinterpret_cast<byte*>(&value);
-                    p[0] = v[valueSize - 1];
-                    p[1] = v[valueSize - 2];
-                    p[2] = v[valueSize - 3];
-                    p[3] = v[valueSize - 4];
-                    p[4] = v[valueSize - 5];
-                    p[5] = v[valueSize - 6];
-                    p[6] = v[valueSize - 7];
-                    p[7] = v[valueSize - 8];
-                }
-            });
-}
+Result<void, Error> ByteReader::readLE(uint16& value) noexcept { return readWord<false>(value); }
+Result<void, Error> ByteReader::readLE(uint32& value) noexcept { return readWord<false>(value); }
+Result<void, Error> ByteReader::readLE(uint64& value) noexcept { return readWord<false>(value); }
 
-
-Result<void, Error>
-ByteReader::readBE(uint16& value) noexcept {
-    constexpr auto valueSize = sizeof(value);
-    return read(&value, valueSize)
-            .then([&]() {
-                if (!isBigendian()) {
-                    auto result = value;
-                    const byte* v = reinterpret_cast<byte*>(&result);
-                    byte* const p = reinterpret_cast<byte*>(&value);
-                    p[0] = v[valueSize - 1];
-                    p[1] = v[valueSize - 2];
-                }
-            });
-}
-
-Result<void, Error>
-ByteReader::readBE(uint32& value) noexcept {
-    constexpr auto valueSize = sizeof(value);
-    return read(&value, valueSize)
-            .then([&]() {
-                if (!isBigendian()) {
-                    auto result = value;
-                    const byte* v = reinterpret_cast<byte*>(&result);
-                    byte* const p = reinterpret_cast<byte*>(&value);
-                    p[0] = v[valueSize - 1];
-                    p[1] = v[valueSize - 2];
-                    p[2] = v[valueSize - 3];
-                    p[3] = v[valueSize - 4];
-                }
-    });
-}
-
-Result<void, Error>
-ByteReader::readBE(uint64& value) noexcept {
-    constexpr auto valueSize = sizeof(value);
-    return read(&value, valueSize)
-            .then([&]() {
-                if (!isBigendian()) {
-                    auto result = value;
-                    const byte* v = reinterpret_cast<byte*>(&result);
-                    byte* const p = reinterpret_cast<byte*>(&value);
-                    p[0] = v[valueSize - 1];
-                    p[1] = v[valueSize - 2];
-                    p[2] = v[valueSize - 3];
-                    p[3] = v[valueSize - 4];
-                    p[4] = v[valueSize - 5];
-                    p[5] = v[valueSize - 6];
-                    p[6] = v[valueSize - 7];
-                    p[7] = v[valueSize - 8];
-                }
-    });
-}
+Result<void, Error> ByteReader::readBE(uint16& value) noexcept { return readWord<true>(value); }
+Result<void, Error> ByteReader::readBE(uint32& value) noexcept { return readWord<true>(value); }
+Result<void, Error> ByteReader::readBE(uint64& value) noexcept { return readWord<true>(value); }

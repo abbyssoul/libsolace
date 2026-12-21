@@ -37,13 +37,6 @@
 using namespace Solace;
 
 
-constexpr int kOne = 1;
-
-bool Solace::isBigendian() noexcept {
-    return *reinterpret_cast<const char*>(&kOne) == 0;
-}
-
-
 MemoryView::value_type
 MemoryView::operator[] (size_type index) const {
 	assertIndexInRange(index, size(), "MemoryView[]");

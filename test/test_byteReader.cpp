@@ -173,6 +173,19 @@ TEST(TestReadBuffer, testReadIntoBuffer) {
 	EXPECT_TRUE(buffer.read(destView.slice(0, testSize)).isError());
 }
 
+TEST(TestReadBuffer, readFromOffsetRejectsOutOfRange) {
+	byte const srcBytes[] = {'a', 'b', 'c', 'd'};
+	byte readBuffer[2];
+
+	ByteReader buffer{wrapMemory(srcBytes)};
+
+	EXPECT_TRUE(buffer.read(2, wrapMemory(readBuffer)).isOk());
+	EXPECT_TRUE(buffer.read(3, wrapMemory(readBuffer)).isError());
+	EXPECT_TRUE(buffer.read(5, wrapMemory(readBuffer)).isError());
+	// offset + size would wrap around: must not pass the bounds check.
+	EXPECT_TRUE(buffer.read(static_cast<ByteReader::size_type>(-1), wrapMemory(readBuffer)).isError());
+}
+
 TEST(TestReadBuffer, testReadFromOffset) {
     byte const srcBytes[] = {'a', 'b', 'c', 0, 'd', 'f', 'g'};
     constexpr size_type testSize = sizeof(srcBytes);

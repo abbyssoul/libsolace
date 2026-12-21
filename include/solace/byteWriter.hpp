@@ -283,6 +283,10 @@ protected:
 
 private:
 
+	/// Write an unsigned word in the given byte order.
+	template <bool BigEndian, typename T>
+	Result<void, Error> writeWord(T value) noexcept;
+
 	/// Grow the size of the target buffer, if any, to the current position.
 	void extendTargetSize() noexcept {
 		if (_target && _target->_size < _position) {

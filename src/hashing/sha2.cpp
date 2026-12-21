@@ -20,7 +20,7 @@
  ******************************************************************************/
 #include "solace/hashing/sha2.hpp"
 
-#include <cstring>  // memcpy
+#include "hashing/blockHash.hpp"
 
 
 using namespace Solace;
@@ -29,12 +29,6 @@ using namespace Solace::hashing;
 static const StringLiteral SHA_256_NAME = "SHA256";
 
 
-static const byte sha256_padding[64] = {
- 0x80, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
-};
 
 /****************************** MACROS ******************************/
 #define ROTLEFT(a, b)  (((a) << (b)) | ((a) >> (32 - (b))))
@@ -97,12 +91,10 @@ void sha256_process(Sha256::State& ctx, byte const data[64]) {
         A[i] = ctx.state[i];
     }
 
-    ByteReader reader{wrapMemory(data, 64)};
-
 #if defined(SOLACE_SHA256_SMALLER)
     for (i = 0; i < 64; i++) {
         if (i < 16) {
-            reader.readBE(W[i]);
+            W[i] = details::loadBE<uint32>(data + 4 * i);
         } else {
             R(i);
         }
@@ -115,7 +107,7 @@ void sha256_process(Sha256::State& ctx, byte const data[64]) {
 #else /* SOLACE_SHA256_SMALLER */
 
     for (i = 0; i < 16; ++i) {
-        reader.readBE(W[i]);
+        W[i] = details::loadBE<uint32>(data + 4 * i);
     }
 
     for (i = 0; i < 16; i += 8) {
@@ -148,39 +140,9 @@ void sha256_process(Sha256::State& ctx, byte const data[64]) {
 
 
 void sha256_update(Sha256::State& ctx, const byte input[], Sha256::size_type ilen) {
-	if (ilen == 0)
-		return;
-
-	uint32 left = ctx.total[0] & 0x3F;
-	Sha256::size_type const fill = 64 - left;
-
-    // 64-bit byte count kept as two 32-bit words; carry the low word into the high one.
-    auto const ilen64 = static_cast<uint64>(ilen);
-    auto const ilenLow = static_cast<uint32>(ilen64 & 0xFFFFFFFF);
-    ctx.total[0] += ilenLow;
-    ctx.total[1] += static_cast<uint32>(ilen64 >> 32);
-
-    if (ctx.total[0] < ilenLow)
-        ctx.total[1]++;
-
-    if (left && ilen >= fill) {
-        memcpy((ctx.buffer + left), input, fill);
-        sha256_process(ctx, ctx.buffer);
-
-        input += fill;
-        ilen  -= fill;
-        left = 0;
-    }
-
-    while (ilen >= 64) {
-        sha256_process(ctx, input);
-        input += 64;
-        ilen  -= 64;
-    }
-
-    if (ilen > 0) {
-        memcpy((ctx.buffer + left), input, ilen);
-    }
+	block::bufferBlocks(ctx.total, ctx.buffer, input, ilen, [&ctx](byte const* chunk) {
+		sha256_process(ctx, chunk);
+	});
 }
 
 
@@ -224,26 +186,12 @@ HashingAlgorithm& Sha256::update(MemoryView input) {
 
 
 MessageDigest Sha256::digest() {
-    uint32 const high = (_state.total[0] >> 29) | (_state.total[1] <<  3);
-    uint32 const low  = (_state.total[0] <<  3);
+	block::appendPaddingAndLength<true>(_state.total, [this](byte const* data, auto size) {
+		sha256_update(_state, data, size);
+	});
 
-    auto msglen = ByteBuffer<8>{};
-    auto msgLenWriter = ByteWriter{msglen};
-    msgLenWriter.writeBE(high);
-    msgLenWriter.writeBE(low);
+	byte result[32];
+	block::storeWords<true>(result, _state.state);
 
-    uint32 const last = _state.total[0] & 0x3F;
-    uint32 const padn = (last < 56) ? (56 - last) : (120 - last);
-
-    sha256_update(_state, sha256_padding, padn);
-    sha256_update(_state, msglen.data().begin(), msglen.size());
-
-    auto result = ByteBuffer<32>{};
-    auto writer = ByteWriter{result};
-
-    for (auto s : _state.state) {
-        writer.writeBE(s);
-    }
-
-    return MessageDigest{result.data()};
+	return MessageDigest{wrapMemory(result)};
 }

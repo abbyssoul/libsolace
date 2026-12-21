@@ -20,7 +20,7 @@
  ******************************************************************************/
 #include "solace/hashing/md5.hpp"
 
-#include <cstring>  // memcpy
+#include "hashing/blockHash.hpp"
 
 using namespace Solace;
 using namespace Solace::hashing;
@@ -28,21 +28,14 @@ using namespace Solace::hashing;
 
 static const StringLiteral MD5_NAME = "MD5";
 
-static const byte md5_padding[64] = {
- 0x80, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
-};
 
 
 SOLACE_NO_SANITIZE("unsigned-integer-overflow")
 void md5_process(MD5::State& ctx, const byte data[64]) {
     uint32 X[16], A, B, C, D;
 
-    ByteReader reader{wrapMemory(data, 64)};
-    for (auto& x : X) {
-        reader.readLE(x);
+    for (uint32 i = 0; i < 16; ++i) {
+        X[i] = details::loadLE<uint32>(data + 4 * i);
     }
 
 #define S(x, n) ((x << n) | ((x & 0xFFFFFFFF) >> (32 - n)))
@@ -144,42 +137,9 @@ void md5_process(MD5::State& ctx, const byte data[64]) {
 
 
 void md5_update(MD5::State& ctx, MemoryView::const_iterator input, MD5::size_type inputLen) {
-	MD5::size_type fill;
-    uint32 left;
-
-    if (inputLen == 0)
-        return;
-
-    left = ctx.bits[0] & 0x3F;
-    fill = 64 - left;
-
-    // 64-bit byte count kept as two 32-bit words; carry the low word into the high one.
-    auto const inputLen64 = static_cast<uint64>(inputLen);
-    auto const inputLenLow = static_cast<uint32>(inputLen64 & 0xFFFFFFFF);
-    ctx.bits[0] += inputLenLow;
-    ctx.bits[1] += static_cast<uint32>(inputLen64 >> 32);
-
-    if (ctx.bits[0] < inputLenLow)
-        ctx.bits[1]++;
-
-    if (left && inputLen >= fill) {
-        memcpy((ctx.buffer + left), input, fill);
-        md5_process(ctx, ctx.buffer);
-        input += fill;
-        inputLen  -= fill;
-        left = 0;
-    }
-
-    while (inputLen >= 64) {
-        md5_process(ctx, input);
-        input += 64;
-        inputLen  -= 64;
-    }
-
-
-    if (inputLen > 0) {
-        memcpy((ctx.buffer + left), input, inputLen);
-    }
+	block::bufferBlocks(ctx.bits, ctx.buffer, input, inputLen, [&ctx](byte const* chunk) {
+		md5_process(ctx, chunk);
+	});
 }
 
 
@@ -216,26 +176,12 @@ MD5::update(MemoryView input) {
 
 
 MessageDigest MD5::digest() {
-    uint32 const high = (_state.bits[0] >> 29) | (_state.bits[1] <<  3);
-    uint32 const low  = (_state.bits[0] <<  3);
+	block::appendPaddingAndLength<false>(_state.bits, [this](byte const* data, auto size) {
+		md5_update(_state, data, size);
+	});
 
-    auto msglen = ByteBuffer<8>{};
-    auto msgLenWriter = ByteWriter{msglen};
-    msgLenWriter.writeLE(low);
-    msgLenWriter.writeLE(high);
+	byte result[16];
+	block::storeWords<false>(result, _state.state);
 
-    uint32 const last = _state.bits[0] & 0x3F;
-    uint32 const padn = (last < 56) ? (56 - last) : (120 - last);
-
-    md5_update(_state, md5_padding, padn);
-    md5_update(_state, msglen.data().begin(), msglen.size());
-
-    auto result = ByteBuffer<16>{};
-    auto writer = ByteWriter{result};
-    writer.writeLE(_state.state[0]);
-    writer.writeLE(_state.state[1]);
-    writer.writeLE(_state.state[2]);
-    writer.writeLE(_state.state[3]);
-
-    return MessageDigest{result.data()};
+	return MessageDigest{wrapMemory(result)};
 }

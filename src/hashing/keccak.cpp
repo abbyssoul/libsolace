@@ -20,6 +20,7 @@
  ******************************************************************************/
 #include "solace/hashing/keccak.hpp"
 #include "solace/assert.hpp"
+#include "solace/details/byteOrder.hpp"
 
 using namespace Solace;
 using namespace Solace::hashing;
@@ -62,17 +63,6 @@ absorbByte(uint64 (&lanes)[KeccakSponge::NbLanes], KeccakSponge::size_type offse
 	lanes[offset / 8] ^= static_cast<uint64>(value) << (8 * (offset % 8));
 }
 
-
-/// Read 8 bytes as a little-endian 64-bit value: compilers turn this into a single load where they can.
-uint64
-loadLE64(byte const* bytes) noexcept {
-	uint64 value = 0;
-	for (uint32 i = 0; i < 8; ++i) {
-		value |= static_cast<uint64>(bytes[i]) << (8 * i);
-	}
-
-	return value;
-}
 
 }  // anonymous namespace
 
@@ -141,7 +131,7 @@ KeccakSponge::absorb(MemoryView input) {
 	// Absorb whole blocks a lane at a time
 	for (; remaining >= _rate; remaining -= _rate, data += _rate) {
 		for (size_type i = 0; i < _rate / 8; ++i) {
-			_lanes[i] ^= loadLE64(data + 8 * i);
+			_lanes[i] ^= details::loadLE<uint64>(data + 8 * i);
 		}
 		keccakF1600(_lanes);
 	}
