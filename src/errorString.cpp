@@ -41,11 +41,14 @@ ErrorString::~ErrorString() noexcept {
 
 
 
-ErrorString::ErrorString(StringView view)
-	: _size{view.size()}
+ErrorString::ErrorString(StringView view) noexcept
+	: _size{0}
 	, _message{static_cast<value_type*>(calloc(view.size() + 1, 1))}
 {
-	memcpy(_message, view.data(), _size);
+	if (_message && !view.empty()) {
+		memcpy(_message, view.data(), view.size());
+		_size = view.size();
+	}
 }
 
 

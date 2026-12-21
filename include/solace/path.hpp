@@ -332,7 +332,7 @@ public:  // Operation
     /** @see Iterable::forEach */
     template<typename F>
 	std::enable_if_t<isCallable<F, StringView>::value, Path const &>
-    forEach(F&& f) const {
+    forEach(F&& f) const& {
         for (auto const& i : _components) {
 			f(i.view());
         }

@@ -361,9 +361,9 @@ Murmur3_128::digestLength() const noexcept {
 
 
 HashingAlgorithm& Murmur3_128::update(MemoryView input) {
-#if  defined(__i386__) || defined(__arm__)
+#if  defined(__i386__) || defined(__arm__) || defined(_M_IX86) || defined(_M_ARM)
 	MurmurHash3_x86_128(input.begin(), input.size(), _seed, _hash);
-#elif  defined(__x86_64__) ||  defined(__aarch64__)
+#elif  defined(__x86_64__) || defined(__aarch64__) || defined(_M_X64) || defined(_M_ARM64)
 	MurmurHash3_x64_128(input.begin(), input.size(), _seed, _hash);
 #else
 #error "Unsupported CPU architecture"

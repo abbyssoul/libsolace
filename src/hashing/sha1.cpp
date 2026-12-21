@@ -189,10 +189,13 @@ void sha1_update(Sha1::State& ctx, const byte input[], Sha1::size_type ilen) {
 	uint32 left = ctx.total[0] & 0x3F;
 	Sha1::size_type const fill = 64 - left;
 
-    ctx.total[0] += ilen;
-    ctx.total[0] &= 0xFFFFFFFF;
+    // 64-bit byte count kept as two 32-bit words; carry the low word into the high one.
+    auto const ilen64 = static_cast<uint64>(ilen);
+    auto const ilenLow = static_cast<uint32>(ilen64 & 0xFFFFFFFF);
+    ctx.total[0] += ilenLow;
+    ctx.total[1] += static_cast<uint32>(ilen64 >> 32);
 
-    if (ctx.total[0] < ilen)
+    if (ctx.total[0] < ilenLow)
         ctx.total[1]++;
 
     if (left && ilen >= fill) {

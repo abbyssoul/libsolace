@@ -38,22 +38,32 @@ struct ErrorString {
 	using size_type = StringView::size_type;
 
 	~ErrorString() noexcept;
-	ErrorString(ErrorString const& rhs) = delete;
-	ErrorString& operator= (ErrorString const& rhs) = delete;
+
+	/// Deep copy, needed because thrown exceptions must be copy-constructible.
+	/// If the copy can not allocate, it holds an empty message.
+	ErrorString(ErrorString const& rhs) noexcept
+		: ErrorString{rhs.view()}
+	{}
+
+	ErrorString& operator= (ErrorString const& rhs) noexcept {
+		return (*this = ErrorString{rhs});
+	}
 
 	ErrorString(ErrorString&& rhs) noexcept
-		: _size{rhs.size()}
+		: _size{exchange(rhs._size, size_type{0})}
 		, _message{exchange(rhs._message, nullptr)}
 	{}
 
 	ErrorString& operator= (ErrorString&& rhs) noexcept {
-		_size = exchange(rhs._size, size_type{0});
-		_message = exchange(rhs._message, nullptr);
+		// Swap so that rhs releases the message this one owned.
+		_size = exchange(rhs._size, _size);
+		_message = exchange(rhs._message, _message);
 
 		return *this;
 	}
 
-	ErrorString(StringView view);
+	/// Copies the view into owned memory. If allocation fails, the message is empty.
+	ErrorString(StringView view) noexcept;
 
 	ErrorString(char* data, size_type size) noexcept
 		: _size{size}

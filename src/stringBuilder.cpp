@@ -142,7 +142,7 @@ bool StringBuilder::empty() const noexcept {
 
 StringBuilder::size_type
 StringBuilder::length() const noexcept {
-    return _buffer.position();
+    return narrow_cast<size_type>(_buffer.position());
 }
 
 

@@ -48,6 +48,7 @@ public:
 
     //! Construct exception w. message
 	Exception(StringView message) noexcept;
+	Exception(Exception const& other) noexcept = default;
 	Exception(Exception&& other) noexcept = default;
 
 	virtual StringView getMessage() const noexcept {

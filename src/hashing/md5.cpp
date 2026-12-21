@@ -153,10 +153,13 @@ void md5_update(MD5::State& ctx, MemoryView::const_iterator input, MD5::size_typ
     left = ctx.bits[0] & 0x3F;
     fill = 64 - left;
 
-    ctx.bits[0] += inputLen;
-    ctx.bits[0] &= 0xFFFFFFFF;
+    // 64-bit byte count kept as two 32-bit words; carry the low word into the high one.
+    auto const inputLen64 = static_cast<uint64>(inputLen);
+    auto const inputLenLow = static_cast<uint32>(inputLen64 & 0xFFFFFFFF);
+    ctx.bits[0] += inputLenLow;
+    ctx.bits[1] += static_cast<uint32>(inputLen64 >> 32);
 
-    if ( ctx.bits[0] < inputLen)
+    if (ctx.bits[0] < inputLenLow)
         ctx.bits[1]++;
 
     if (left && inputLen >= fill) {
