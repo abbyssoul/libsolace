@@ -412,7 +412,7 @@ public:
      * @return Result<U, E> of the call of 'f' if this::isOk(), Err(this->getError()) otherwise
      */
     template<typename F,
-             typename R = typename std::result_of<F(V)>::type,
+             typename R = std::invoke_result_t<F, V>,
              typename ResT = isResult<V, E, R>>
     std::enable_if_t<ResT::value, typename ResT::type>
     then(F&& f) && {
@@ -424,7 +424,7 @@ public:
     }
 
     template<typename F,
-             typename R = typename std::result_of<F(V)>::type,
+             typename R = std::invoke_result_t<F, V>,
              typename ResT = isResult<V, E, R>>
     std::enable_if_t<ResT::value, typename ResT::type>
     then(F&& f) & {
@@ -436,7 +436,7 @@ public:
     }
 
     template<typename F,
-             typename R = typename std::result_of<F(V)>::type,
+             typename R = std::invoke_result_t<F, V>,
              typename ResT = isResult<V, E, R>>
     std::enable_if_t<ResT::value, typename ResT::type>
     then(F&& f) const& {
@@ -449,7 +449,7 @@ public:
 
 
     template <typename F,
-              typename R = typename std::result_of<F(V)>::type
+              typename R = std::invoke_result_t<F, V>
               >
     std::enable_if_t<!std::is_same<R, void>::value && !isResult<V, E, R>::value,  Result<R, E>>
     then(F&& f) {
@@ -462,7 +462,7 @@ public:
 
 
     template <typename F,
-              typename R = typename std::result_of<F(V)>::type
+              typename R = std::invoke_result_t<F, V>
               >
     std::enable_if_t<std::is_same<void, R>::value, Result<void, E>>
     then(F&& f) {
@@ -480,7 +480,7 @@ public:
     //------------------------------------------------------------------
 
     template<typename F,
-             typename R = typename std::result_of<F(E)>::type,
+             typename R = std::invoke_result_t<F, E>,
              typename ResT = isResult<V, E, R>>
     std::enable_if_t<ResT::value, typename ResT::type>
     orElse(F&& f) {
@@ -493,7 +493,7 @@ public:
 
 
     template<typename F,
-             typename RE = typename std::result_of<F(E)>::type>
+             typename RE = std::invoke_result_t<F, E>>
     std::enable_if_t<!isResult<V, E, RE>::value, Result<RE, E>>
     orElse(F&& f) {
         if (isOk()) {
@@ -510,7 +510,7 @@ public:
      * @param f - An error mapping function to map Err value.
      */
     template<typename F,
-             typename RE = typename std::result_of<F(E)>::type,
+             typename RE = std::invoke_result_t<F, E>,
              typename EE = typename error_result_wrapper<RE>::type>
     Result<V, EE> mapError(F&& f) && {
         if (isOk()) {
@@ -521,7 +521,7 @@ public:
     }
 
     template<typename F,
-             typename RE = typename std::result_of<F(E)>::type,
+             typename RE = std::invoke_result_t<F, E>,
              typename EE = typename error_result_wrapper<RE>::type>
     Result<V, EE> mapError(F&& f) & {
         if (isOk()) {
@@ -532,7 +532,7 @@ public:
     }
 
     template<typename F,
-             typename RE = typename std::result_of<F(E)>::type,
+             typename RE = std::invoke_result_t<F, E>,
              typename EE = typename error_result_wrapper<RE>::type>
     Result<V, EE> mapError(F&& f) const& {
         if (isOk()) {
@@ -741,7 +741,7 @@ public:
 
     /// Template helper to deduce approaproate return type based on the Completion handler return type.
     template<typename F,
-             typename R = typename std::result_of<F(void)>::type
+             typename R = std::invoke_result_t<F>
              >
     using ResultType = typename std::conditional<isResult<void, E, R>::value,
                             typename isResult<void, E, R>::type,
@@ -760,7 +760,7 @@ public:
      * @return Result<U, E> of the call of 'f' if this::isOk(), Err(this->getError()) otherwise
      */
     template<typename F,
-             typename R = typename std::result_of<F(void)>::type
+             typename R = std::invoke_result_t<F>
              >
     std::enable_if_t<isResult<void, E, R>::value, typename isResult<void, E, R>::type>
     then(F&& f) && {
@@ -772,7 +772,7 @@ public:
     }
 
     template<typename F,
-             typename R = typename std::result_of<F(void)>::type
+             typename R = std::invoke_result_t<F>
              >
     std::enable_if_t<isResult<void, E, R>::value, typename isResult<void, E, R>::type>
     then(F&& f) const& {
@@ -786,7 +786,7 @@ public:
 
 
     template <typename F,
-              typename R = typename std::result_of<F(void)>::type
+              typename R = std::invoke_result_t<F>
               >
     std::enable_if_t<!std::is_same<R, void>::value && !isResult<void, E, R>::value, Result<R, E>>
     then(F&& f) && {
@@ -798,7 +798,7 @@ public:
     }
 
     template <typename F,
-              typename R = typename std::result_of<F(void)>::type
+              typename R = std::invoke_result_t<F>
               >
     std::enable_if_t<!std::is_same<R, void>::value && !isResult<void, E, R>::value, Result<R, E>>
     then(F&& f) const& {
@@ -811,7 +811,7 @@ public:
 
 
     template <typename F,
-              typename R = typename std::result_of<F(void)>::type
+              typename R = std::invoke_result_t<F>
               >
     std::enable_if_t<std::is_same<void, R>::value, Result<void, E>>
     then(F&& f) && {
@@ -825,7 +825,7 @@ public:
     }
 
     template <typename F,
-              typename R = typename std::result_of<F(void)>::type
+              typename R = std::invoke_result_t<F>
               >
     std::enable_if_t<std::is_same<void, R>::value, Result<void, E>>
     then(F&& f) const& {
@@ -842,7 +842,7 @@ public:
     //------------------------------------------------------------------
 
     template<typename F,
-             typename R = typename std::result_of<F(E)>::type>
+             typename R = std::invoke_result_t<F, E>>
     std::enable_if_t<isResult<void, E, R>::value, typename isResult<void, E, R>::type>
     orElse(F&& f) {
         if (isOk()) {
@@ -853,7 +853,7 @@ public:
     }
 
     template<typename F,
-             typename R = typename std::result_of<F(E)>::type>
+             typename R = std::invoke_result_t<F, E>>
     std::enable_if_t<!std::is_same<void, R>::value && !isResult<void, E, R>::value, Result<R, E>>
     orElse(F&& f) {
         if (isOk()) {
@@ -864,7 +864,7 @@ public:
     }
 
     template<typename F,
-             typename U = typename std::result_of<F(E)>::type>
+             typename U = std::invoke_result_t<F, E>>
     std::enable_if_t<std::is_same<void, U>::value, Result<U, E>>
     orElse(F&& f) {
         if (isOk()) {
@@ -884,7 +884,7 @@ public:
      * @param f - An error mapping function to map Err value.
      */
     template<typename F,
-             typename RE = typename std::result_of<F(E)>::type,
+             typename RE = std::invoke_result_t<F, E>,
              typename EE = typename error_result_wrapper<RE>::type>
     std::enable_if_t<!isResult<void, E, RE>::value, Result<void, EE>>
     mapError(F&& f) {
@@ -896,7 +896,7 @@ public:
     }
 
     template<typename F,
-             typename RE = typename std::result_of<F(E)>::type,
+             typename RE = std::invoke_result_t<F, E>,
              typename EE = typename error_result_wrapper<RE>::type,
              typename ResT = isResult<void, E, RE>
              >

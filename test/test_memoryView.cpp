@@ -20,9 +20,18 @@
 #include <solace/mutableMemoryView.hpp>  // Class being tested
 
 #include <gtest/gtest.h>
+#include "typeDesign.hpp"
 #include "mockTypes.hpp"
 
 using namespace Solace;
+
+static_assert(IsNothrowCopyable<MemoryView>);
+static_assert(IsNothrowCopyable<MutableMemoryView>);
+static_assert(std::is_trivially_copyable_v<MemoryView>, "Views are passed by value in registers");
+static_assert(std::is_trivially_copyable_v<MutableMemoryView>, "Views are passed by value in registers");
+static_assert(IsMoveOnly<MemoryView::Lock>, "A Lock owns the locked region");
+static_assert(std::is_convertible_v<MutableMemoryView, MemoryView>, "A writable view can be read");
+static_assert(!std::is_convertible_v<MemoryView, MutableMemoryView>, "A read-only view can not be written");
 
 struct LargePodType {
     SimpleType i1, i2, i3;
@@ -130,7 +139,9 @@ TEST(TestMemoryView, testConstruction) {
         {
 			MutableMemoryView b2(mv(b1));
 
-			EXPECT_EQ(0U, b1.size());
+			// Views are trivially copyable: moving one is a copy, and the moved-from view is unchanged
+			EXPECT_EQ(exampleSize, b1.size());
+			EXPECT_EQ(b1.dataAddress(), b2.dataAddress());
             EXPECT_EQ(exampleSize, b2.size());
 
             for (MutableMemoryView::size_type i = 0; i < b2.size(); ++i) {

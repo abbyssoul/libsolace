@@ -21,7 +21,7 @@
 #include "solace/hashing/messageDigest.hpp"
 
 #include "solace/base16.hpp"
-#include "solace/vector.hpp"
+#include "solace/memoryManager.hpp"
 
 
 using namespace Solace;
@@ -36,21 +36,19 @@ MessageDigest::MessageDigest(MemoryView viewBytes)
 
 String
 MessageDigest::toString() const {
-    auto stringBuffer = makeVector<char>(Base16Encoder::encodedSize(size()));
-	if (!stringBuffer) {
+	auto maybeBuffer = getSystemHeapMemoryManager().allocate(Base16Encoder::encodedSize(size()));
+	if (!maybeBuffer) {
 		return String{};
 	}
 
-	auto& buffer = stringBuffer.unwrap();
-	auto writer = ByteWriter{wrapMemory(buffer.data(), buffer.size())};
+	// Encode straight into the string's storage, which the string then takes over.
+	auto buffer = maybeBuffer.moveResult();
+	auto writer = ByteWriter{buffer};
+	auto encoder = Base16Encoder{writer};
+	if (!encoder.write(_storage.view().view())) {
+		return String{};
+	}
 
-    auto const dataView = _storage.view().view();
-	for (auto i : base16Encode(dataView)) {
-		writer.write(i.data());
-    }
-
-	auto result = makeString(buffer.data(), narrow_cast<String::size_type>(buffer.size()));
-	return result
-			? result.moveResult()
-			: String{};
+	auto const length = narrow_cast<String::size_type>(writer.position());
+	return String{mv(buffer), length};
 }

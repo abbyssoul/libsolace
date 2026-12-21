@@ -20,8 +20,23 @@
 #include <solace/memoryResource.hpp>  // Class being tested
 
 #include <gtest/gtest.h>
+#include "typeDesign.hpp"
 
 using namespace Solace;
+
+static_assert(IsMoveOnly<MemoryResource>, "MemoryResource owns the memory it disposes of");
+
+
+TEST(TestMemoryResourceMove, movedFromResourceIsEmpty) {
+	byte buffer[8];
+	auto source = MemoryResource{wrapMemory(buffer), nullptr};
+	ASSERT_EQ(8U, source.size());
+
+	auto target = MemoryResource{mv(source)};
+	EXPECT_EQ(8U, target.size());
+	EXPECT_TRUE(source.empty());
+	EXPECT_EQ(0U, source.size());
+}
 
 class TestMemoryResource : public ::testing::Test  {
 

@@ -41,6 +41,12 @@ TEST(TestHashingSHA1, hashEmptyMessage) {
                             hash.digest());
 }
 
+TEST(TestHashingSHA1, digestToString) {
+    Sha1 hash;
+
+    EXPECT_EQ(StringLiteral{"da39a3ee5e6b4b0d3255bfef95601890afd80709"}, hash.digest().toString());
+}
+
 TEST(TestHashingSHA1, hashSingleLetter) {
     Sha1 hash;
 

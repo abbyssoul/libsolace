@@ -22,9 +22,14 @@
 #include <solace/exception.hpp>
 
 #include <gtest/gtest.h>
+#include "typeDesign.hpp"
 
 
 using namespace Solace;
+
+static_assert(IsNothrowCopyable<UUID>);
+static_assert(std::is_trivially_copyable_v<UUID>, "UUID is a plain 16-byte value");
+static_assert(sizeof(UUID) == UUID::StaticSize, "UUID holds just its 16 bytes");
 
 static constexpr uint32 RandomSampleSize = 100;
 

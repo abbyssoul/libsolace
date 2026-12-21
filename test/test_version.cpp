@@ -25,9 +25,12 @@
 
 
 #include <gtest/gtest.h>
+#include "typeDesign.hpp"
 
 
 using namespace Solace;
+
+static_assert(IsMoveOnly<Version>, "Version owns its pre-release and build strings");
 
 
 /**

@@ -102,21 +102,6 @@ public:
         assertTrue(_dataAddress || _size == 0, "data");
     }
 
-    MemoryView(MemoryView const&) noexcept = default;
-    MemoryView& operator= (MemoryView const&) noexcept = default;
-
-    /** Move construct an instance of the memory view **/
-    constexpr MemoryView(MemoryView&& rhs) noexcept
-        : _size{exchange(rhs._size, 0)}
-        , _dataAddress{exchange(rhs._dataAddress, nullptr)}
-    {
-    }
-
-    /** Move assignment **/
-    MemoryView& operator= (MemoryView&& rhs) noexcept {
-        return swap(rhs);
-    }
-
     /*constexpr*/ MemoryView& swap(MemoryView& rhs) noexcept {
         using std::swap;
 
@@ -261,11 +246,18 @@ public:
         // No-op
     }
 
-    Lock(Lock&&) noexcept = default;
+    Lock(Lock&& rhs) noexcept
+		: _lockedMem{exchange(rhs._lockedMem, MemoryView{})}
+	{}
+
     Lock(Lock const&) noexcept = delete;
 
     Lock& operator= (Lock const& SOLACE_UNUSED(v)) = delete;
-    Lock& operator= (Lock&& SOLACE_UNUSED(v)) = default;
+    Lock& operator= (Lock&& rhs) noexcept {
+		_lockedMem.swap(rhs._lockedMem);
+
+		return *this;
+	}
 
 private:
     MemoryView  _lockedMem;

@@ -33,16 +33,6 @@ UUID::UUID() noexcept
 {
 }
 
-UUID::UUID(UUID&& rhs) noexcept {
-    memcpy(_bytes, rhs._bytes, StaticSize);
-}
-
-
-UUID::UUID(UUID const& rhs) noexcept {
-    memcpy(_bytes, rhs._bytes, StaticSize);
-}
-
-
 UUID::UUID(byte const bytes[StaticSize]) noexcept {
     memcpy(_bytes, bytes, StaticSize);
 }

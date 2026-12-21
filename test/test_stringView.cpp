@@ -22,10 +22,14 @@
 #include <solace/arrayView.hpp>
 
 #include <gtest/gtest.h>
+#include "typeDesign.hpp"
 
 #include <cstring>
 
 using namespace Solace;
+
+static_assert(IsNothrowCopyable<StringView>);
+static_assert(std::is_trivially_copyable_v<StringView>, "StringView is passed by value");
 
 using array_size_t = ArrayView<StringView>::size_type;
 
@@ -135,8 +139,10 @@ TEST(TestStringView, testCompareTo) {
 * @see StringView::length
 */
 TEST(TestStringView, testLength) {
-    // FIXME: Add utf8 example
-//	EXPECT_EQ(6, StringLiteral{"привет"}.length());
+    // length() is the number of bytes, the same as size(), and not the number of code points:
+    // the UTF-8 encoded "привет" has 6 code points in 12 bytes.
+	EXPECT_EQ(12U, StringLiteral{"привет"}.length());
+	EXPECT_EQ(StringLiteral{"привет"}.size(), StringLiteral{"привет"}.length());
 
 	EXPECT_EQ(0U, StringView().length());
 	EXPECT_EQ(0U, StringView("").length());

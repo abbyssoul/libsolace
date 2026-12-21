@@ -21,9 +21,16 @@
 #include <solace/arrayView.hpp>    // Class being tested.
 
 #include <gtest/gtest.h>
+#include "typeDesign.hpp"
 #include "mockTypes.hpp"
 
 using namespace Solace;
+
+static_assert(IsNothrowCopyable<ArrayView<int32>>);
+static_assert(std::is_trivially_copyable_v<ArrayView<int32>>, "Views are passed by value in registers");
+static_assert(std::is_trivially_copyable_v<ArrayView<int32 const>>);
+static_assert(std::is_convertible_v<ArrayView<int32>, ArrayView<int32 const>>);
+static_assert(!std::is_convertible_v<ArrayView<int32 const>, ArrayView<int32>>, "Views keep const-ness");
 
 template <typename T, size_t N>
 typename ArrayView<T>::size_type nativeArrayLength(const T (& SOLACE_UNUSED(t))[N]) { return N; }

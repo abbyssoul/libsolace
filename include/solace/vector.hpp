@@ -156,9 +156,11 @@ public:
 
 	ArrayView<T> slice(size_type from, size_type to) { return view().slice(from, to); }
 
-	pointer data() noexcept { return static_cast<pointer>(_buffer.view().dataAddress()); }
+	/// @return View of the bytes of the elements held by the vector: the first size() * sizeof(T) bytes of its storage.
+	MemoryView dataView() const noexcept { return _buffer.view().slice(0, sizeof(value_type) * size()); }
 
-	const_pointer data() const noexcept { return static_cast<const_pointer>(_buffer.view().dataAddress()); }
+	/// @return Writable view of the bytes of the elements held by the vector.
+	MutableMemoryView dataView() noexcept { return _buffer.view().slice(0, sizeof(value_type) * size()); }
 
 	ArrayView<T const> view() const noexcept {
 		return arrayView<T const>(_buffer.view().slice(0, sizeof(value_type) * size()));

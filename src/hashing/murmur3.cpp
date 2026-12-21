@@ -336,11 +336,11 @@ HashingAlgorithm& Murmur3_32::update(MemoryView input) {
 
 
 MessageDigest Murmur3_32::digest() {
-    byte result[4];
-    ByteWriter writer{wrapMemory(result)};
+    ByteBuffer<4> result;
+    ByteWriter writer{result};
     writer.writeBE(_hash[0]);
 
-    return MessageDigest(writer.viewWritten());
+    return MessageDigest(result.data());
 }
 
 

@@ -23,11 +23,14 @@
 
 #include "mockTypes.hpp"
 #include <gtest/gtest.h>
+#include "typeDesign.hpp"
 #include <cstring>
 
 #include <ostream>
 
 using namespace Solace;
+
+static_assert(IsMoveOnly<Path>, "Path owns its components");
 
 
 std::ostream& operator<< (std::ostream& ostr, Solace::Path const& v) {

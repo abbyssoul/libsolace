@@ -21,9 +21,12 @@
 #include <solace/dictionary.hpp>    // Class being tested.
 
 #include <gtest/gtest.h>
+#include "typeDesign.hpp"
 #include "mockTypes.hpp"
 
 using namespace Solace;
+
+static_assert(IsMoveOnly<Dictionary<int32, int32>>, "Dictionary owns its storage");
 
 
 TEST(TestDictionary, testEmptyIntegralDictionaryIsEmpty) {

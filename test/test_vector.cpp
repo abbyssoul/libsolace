@@ -21,10 +21,14 @@
 #include <solace/vector.hpp>    // Class being tested.
 
 #include <gtest/gtest.h>
+#include "typeDesign.hpp"
 #include "mockTypes.hpp"
 
 
 using namespace Solace;
+
+static_assert(IsMoveOnly<Vector<int32>>, "Vector owns its storage");
+static_assert(std::is_nothrow_default_constructible_v<Vector<int32>>);
 
 
 TEST(TestVector, testEmptyIntegralVectorIsEmpty) {
@@ -57,6 +61,28 @@ TEST(TestVector, factoryIntergralVectorWithCapacity) {
     EXPECT_TRUE(v.empty());
 	EXPECT_EQ(0U, v.size());
 }
+
+TEST(TestVector, dataViewCoversElements) {
+	auto maybeVec = makeVector<uint16>(4);
+	ASSERT_TRUE(maybeVec.isOk());
+	auto& v = maybeVec.unwrap();
+	EXPECT_TRUE(v.dataView().empty());
+
+	ASSERT_TRUE(v.push_back(0x0102).isOk());
+	ASSERT_TRUE(v.push_back(0x0304).isOk());
+
+	// The view covers the elements held, not the whole capacity
+	auto const& constVec = v;
+	EXPECT_EQ(2 * sizeof(uint16), constVec.dataView().size());
+	EXPECT_EQ(constVec.view().begin(), static_cast<uint16 const*>(constVec.dataView().dataAddress()));
+
+	// A writable view writes through to the elements
+	auto bytes = v.dataView();
+	bytes.fill(0);
+	EXPECT_EQ(0, v[0]);
+	EXPECT_EQ(0, v[1]);
+}
+
 
 TEST(TestVector, factoryVectorWithCapacityCreatesNoObjects) {
     ASSERT_EQ(0, SimpleType::InstanceCount);

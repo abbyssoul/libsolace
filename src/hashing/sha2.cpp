@@ -221,14 +221,11 @@ HashingAlgorithm& Sha256::update(MemoryView input) {
 
 
 MessageDigest Sha256::digest() {
-    byte result[32];
-    ByteWriter writer{wrapMemory(result)};
-
     uint32 const high = (_state.total[0] >> 29) | (_state.total[1] <<  3);
     uint32 const low  = (_state.total[0] <<  3);
 
-    byte msglen[8];
-    ByteWriter msgLenWriter{wrapMemory(msglen)};
+    auto msglen = ByteBuffer<8>{};
+    auto msgLenWriter = ByteWriter{msglen};
     msgLenWriter.writeBE(high);
     msgLenWriter.writeBE(low);
 
@@ -236,11 +233,14 @@ MessageDigest Sha256::digest() {
     uint32 const padn = (last < 56) ? (56 - last) : (120 - last);
 
     sha256_update(_state, sha256_padding, padn);
-    sha256_update(_state, msglen, 8);
+    sha256_update(_state, msglen.data().begin(), msglen.size());
+
+    auto result = ByteBuffer<32>{};
+    auto writer = ByteWriter{result};
 
     for (auto s : _state.state) {
         writer.writeBE(s);
     }
 
-    return MessageDigest(writer.viewWritten());
+    return MessageDigest{result.data()};
 }

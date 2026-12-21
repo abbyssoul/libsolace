@@ -73,6 +73,189 @@ struct is_optional<Optional<T>> : std::true_type {
 
 
 
+namespace detail {
+
+/// Type an Optional<T> stores its value as: references are stored as std::reference_wrapper.
+template <typename T>
+using OptionalStored = std::conditional_t<std::is_reference_v<T>,
+										  std::reference_wrapper<std::decay_t<T>>,
+										  std::remove_cv_t<T>>;
+
+
+/// Storage of an optional value: the value, if any, and whether there is one.
+/// It is trivially destructible when V is.
+template <typename V, bool = std::is_trivially_destructible_v<V>>
+struct OptionalStorage {
+	constexpr OptionalStorage() noexcept
+		: _empty{}
+	{}
+
+	template <typename... Args>
+	constexpr explicit OptionalStorage(InPlace, Args&&... args) noexcept(std::is_nothrow_constructible_v<V, Args...>)
+		: _engaged{true}
+		, _payload{fwd<Args>(args)...}
+	{}
+
+	template <typename... Args>
+	void construct(Args&&... args) noexcept(std::is_nothrow_constructible_v<V, Args...>) {
+		ctor(_payload, fwd<Args>(args)...);
+		_engaged = true;
+	}
+
+	constexpr void destroy() noexcept {
+		_engaged = false;
+	}
+
+	struct Empty_type {};
+
+	bool _engaged{false};
+	union {
+		Empty_type	_empty;
+		V			_payload;
+	};
+};
+
+
+template <typename V>
+struct OptionalStorage<V, false> {
+	constexpr OptionalStorage() noexcept
+		: _empty{}
+	{}
+
+	template <typename... Args>
+	constexpr explicit OptionalStorage(InPlace, Args&&... args) noexcept(std::is_nothrow_constructible_v<V, Args...>)
+		: _engaged{true}
+		, _payload{fwd<Args>(args)...}
+	{}
+
+	~OptionalStorage() noexcept(std::is_nothrow_destructible_v<V>) {
+		destroy();
+	}
+
+	// Copies and moves are implemented by OptionalBase
+	OptionalStorage(OptionalStorage const&) = delete;
+	OptionalStorage& operator= (OptionalStorage const&) = delete;
+
+	template <typename... Args>
+	void construct(Args&&... args) noexcept(std::is_nothrow_constructible_v<V, Args...>) {
+		ctor(_payload, fwd<Args>(args)...);
+		_engaged = true;
+	}
+
+	void destroy() noexcept(std::is_nothrow_destructible_v<V>) {
+		if (_engaged) {
+			_engaged = false;
+			dtor(_payload);
+		}
+	}
+
+	struct Empty_type {};
+
+	bool _engaged{false};
+	union {
+		Empty_type	_empty;
+		V			_payload;
+	};
+};
+
+
+/// Copy and move of an optional value.
+/// They are the trivial, defaulted ones when V is trivially copyable, so Optional<V> is trivially copyable too.
+template <typename V,
+		  bool = std::is_trivially_copy_constructible_v<V>
+			  && std::is_trivially_move_constructible_v<V>
+			  && std::is_trivially_copy_assignable_v<V>
+			  && std::is_trivially_move_assignable_v<V>
+			  && std::is_trivially_destructible_v<V>>
+struct OptionalBase : OptionalStorage<V> {
+	using OptionalStorage<V>::OptionalStorage;
+};
+
+
+template <typename V>
+struct OptionalBase<V, false> : OptionalStorage<V> {
+	using OptionalStorage<V>::OptionalStorage;
+
+	constexpr OptionalBase() noexcept = default;
+
+	OptionalBase(OptionalBase const& rhs) noexcept(std::is_nothrow_copy_constructible_v<V>)
+		: OptionalStorage<V>{}
+	{
+		if (rhs._engaged) {
+			this->construct(rhs._payload);
+		}
+	}
+
+	OptionalBase(OptionalBase&& rhs) noexcept(std::is_nothrow_move_constructible_v<V>)
+		: OptionalStorage<V>{}
+	{
+		if (rhs._engaged) {
+			this->construct(mv(rhs._payload));
+		}
+	}
+
+	OptionalBase& operator= (OptionalBase const& rhs)
+		noexcept(std::is_nothrow_copy_constructible_v<V> && std::is_nothrow_copy_assignable_v<V>)
+	{
+		if (!rhs._engaged) {
+			this->destroy();
+		} else if (this->_engaged) {
+			this->_payload = rhs._payload;
+		} else {
+			this->construct(rhs._payload);
+		}
+
+		return *this;
+	}
+
+	OptionalBase& operator= (OptionalBase&& rhs) noexcept {
+		using std::swap;
+
+		if (this->_engaged && rhs._engaged) {
+			swap(this->_payload, rhs._payload);
+		} else if (rhs._engaged) {
+			this->construct(mv(rhs._payload));
+			rhs.destroy();
+		} else if (this->_engaged) {
+			rhs.construct(mv(this->_payload));
+			this->destroy();
+		}
+
+		return *this;
+	}
+};
+
+
+/// Empty base that deletes the copy (and move) operations of an Optional<V> that V does not support.
+template <bool Copyable, bool Movable>
+struct EnableCopyMove {};
+
+template <>
+struct EnableCopyMove<false, true> {
+	constexpr EnableCopyMove() noexcept = default;
+	EnableCopyMove(EnableCopyMove const&) = delete;
+	constexpr EnableCopyMove(EnableCopyMove&&) noexcept = default;
+	EnableCopyMove& operator= (EnableCopyMove const&) = delete;
+	EnableCopyMove& operator= (EnableCopyMove&&) noexcept = default;
+};
+
+template <>
+struct EnableCopyMove<false, false> {
+	constexpr EnableCopyMove() noexcept = default;
+	EnableCopyMove(EnableCopyMove const&) = delete;
+	EnableCopyMove(EnableCopyMove&&) = delete;
+	EnableCopyMove& operator= (EnableCopyMove const&) = delete;
+	EnableCopyMove& operator= (EnableCopyMove&&) = delete;
+};
+
+
+template <typename V>
+using OptionalEnableCopyMove = EnableCopyMove<std::is_copy_constructible_v<V> && std::is_copy_assignable_v<V>,
+											  std::is_move_constructible_v<V>>;
+
+}  // namespace detail
+
+
 /** Optional monad
  * One can think of optional as a list that contains at most 1 item but can be empty as well.
  * This concept allows for a better expression of situation when value might not be present.
@@ -84,65 +267,73 @@ struct is_optional<Optional<T>> : std::true_type {
     bind: Optional.flatMap()
  */
 template<typename T>
-class Optional {
+class Optional
+	: private detail::OptionalBase<detail::OptionalStored<T>>
+	, private detail::OptionalEnableCopyMove<detail::OptionalStored<T>>
+{
+protected:
+	using StoredValue_type = detail::OptionalStored<T>;
+
+private:
+	using Base = detail::OptionalBase<StoredValue_type>;
+
+	template <typename U>
+	using Bare = std::remove_cv_t<std::remove_reference_t<U>>;
+
+	/// A value of type U converts to a T: U is not an optional of this type or a tag.
+	template <typename U>
+	static constexpr bool IsValueOf = !std::is_same_v<Bare<U>, Optional<T>>
+			&& !std::is_same_v<Bare<U>, None>
+			&& !std::is_same_v<Bare<U>, InPlace>
+			&& std::is_constructible_v<StoredValue_type, U&&>;
+
 public:
     using value_type = T;
 
 public:
 
-    inline ~Optional() noexcept(std::is_nothrow_destructible_v<T>) {
-        destroy();
-    }
-
     /**
      * Construct an new empty optional value.
+     * Copy and move constructors, assignments and the destructor are implicit:
+     * Optional<T> is copyable when T is, and trivially copyable when T is.
      */
-    constexpr Optional() noexcept
-		: _engaged{false}
-		, _empty{}
-    {}
+    constexpr Optional() noexcept = default;
 
     constexpr Optional(None) noexcept
-		: _engaged{false}
-		, _empty{}
 	{}
 
-	template<typename D>
-	constexpr Optional(Optional<D>& other) noexcept(std::is_nothrow_copy_constructible<T>::value)
-		: _engaged{other.isSome()
-				   ? construct(other._payload)
-				   : false}
-	{
+	/// Construct an optional holding a copy of the value of an optional of another type.
+	template<typename D,
+			 typename = std::enable_if_t<!std::is_same_v<D, T> && std::is_constructible_v<StoredValue_type, D const&>>>
+	Optional(Optional<D> const& other) noexcept(std::is_nothrow_constructible_v<StoredValue_type, D const&>) {
+		if (other.isSome()) {
+			this->construct(other._payload);
+		}
 	}
 
-	template<typename D>
-	constexpr Optional(Optional<D> const& other) noexcept(std::is_nothrow_copy_constructible<T>::value)
-		: _engaged{other.isSome()
-				   ? construct(other._payload)
-				   : false}
-	{
-	}
-
-	template<typename D>
-	constexpr Optional(Optional<D>&& other) noexcept(std::is_nothrow_move_constructible<T>::value)
-		: _engaged{other.isSome()
-				   ? construct(mv(other._payload))
-				   : false}
-    {
+	/// Construct an optional holding the moved value of an optional of another type.
+	template<typename D,
+			 typename = std::enable_if_t<!std::is_same_v<D, T> && std::is_constructible_v<StoredValue_type, D&&>>>
+	Optional(Optional<D>&& other) noexcept(std::is_nothrow_constructible_v<StoredValue_type, D&&>) {
+		if (other.isSome()) {
+			this->construct(mv(other._payload));
+		}
     }
 
-	template<typename CanBeT>
-	constexpr Optional(CanBeT&& value) noexcept(std::is_nothrow_move_constructible<T>::value)
-		: _engaged{construct(fwd<CanBeT>(value))}
+	/// Construct an optional holding the given value.
+	template<typename CanBeT,
+			 typename = std::enable_if_t<IsValueOf<CanBeT>>>
+	constexpr Optional(CanBeT&& value) noexcept(std::is_nothrow_constructible_v<StoredValue_type, CanBeT&&>)
+		: Base{in_place, fwd<CanBeT>(value)}
 	{}
 
     /**
      * Construct an non-empty optional in place.
      */
     template<typename ...ARGS>
-    explicit Optional(InPlace, ARGS&&... args) noexcept(std::is_nothrow_move_constructible<T>::value)
-		: _engaged{true}
-		, _payload{fwd<ARGS>(args)...}
+    constexpr explicit Optional(InPlace, ARGS&&... args)
+		noexcept(std::is_nothrow_constructible_v<StoredValue_type, ARGS&&...>)
+		: Base{in_place, fwd<ARGS>(args)...}
     {}
 
 
@@ -175,12 +366,6 @@ public:
         return *this;
     }
 
-
-    Optional<T>& operator= (Optional<T>&& rhs) noexcept(std::is_nothrow_move_constructible<T>::value) {
-		swap(rhs);
-
-		return (*this);
-    }
 
     Optional<T>& operator= (T&& rhs) noexcept(std::is_nothrow_move_constructible<T>::value) {
         destroy();
@@ -288,45 +473,16 @@ public:
 				: _kEmptyInstance;
     }
 
-protected:
-	using mutable_value = std::remove_cv_t<value_type>;
-	using StoredValue_type = std::conditional_t<std::is_reference_v<value_type>,
-												std::reference_wrapper<std::decay_t<value_type>>,
-												mutable_value>;
-
-
-    template<typename...Args>
-    constexpr bool
-	construct(Args&&... args) noexcept(std::is_nothrow_constructible<StoredValue_type, Args...>()) {
-		ctor(_payload, fwd<Args>(args)...);
-        _engaged = true;
-
-        return _engaged;
-    }
-
-	constexpr void
-	destroy() noexcept(std::is_nothrow_destructible_v<StoredValue_type>) {
-        if (_engaged) {
-            _engaged = false;
-			dtor(_payload);
-        }
-    }
-
 private:
+	using Base::construct;
+	using Base::destroy;
+	using Base::_engaged;
+	using Base::_payload;
 
 	static Optional<T> _kEmptyInstance;
 
     template <class>
     friend class Optional;
-
-	struct Empty_type {};
-
-	bool _engaged;
-	union {
-		Empty_type			_empty;
-		StoredValue_type	_payload;
-    };
-
 };
 
 

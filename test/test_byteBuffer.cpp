@@ -32,6 +32,7 @@ static_assert(std::is_nothrow_copy_constructible_v<ByteBuffer<8>>);
 static_assert(std::is_nothrow_move_constructible_v<ByteBuffer<8>>);
 static_assert(std::is_nothrow_move_assignable_v<ByteBuffer<8>>);
 static_assert(!std::is_convertible_v<MemoryView, ByteBuffer<8>>, "Construction from a view must be explicit");
+static_assert(std::is_nothrow_constructible_v<ByteBuffer<8>, std::initializer_list<byte>>);
 static_assert(ByteBuffer<8>::capacity() == 8);
 
 
@@ -99,6 +100,28 @@ TEST(TestByteBuffer, constructFromViewTruncatesToCapacity) {
 	auto const buffer = ByteBuffer<4>{wrapMemory(src)};
 	EXPECT_EQ(4U, buffer.size());
 	EXPECT_EQ(wrapMemory(src).slice(0, 4), buffer.data());
+}
+
+TEST(TestByteBuffer, constructFromInitializerList) {
+	auto const buffer = ByteBuffer<4>{0xDE, 0xAD, 0xBE};
+	EXPECT_EQ(3U, buffer.size());
+	EXPECT_EQ(0xDE, buffer[0]);
+	EXPECT_EQ(0xAD, buffer[1]);
+	EXPECT_EQ(0xBE, buffer[2]);
+
+	ByteBuffer<4> const copyInitialized = {1, 2};
+	EXPECT_EQ(2U, copyInitialized.size());
+	EXPECT_EQ(2, copyInitialized[1]);
+
+	// Empty braces still select the default constructor
+	EXPECT_TRUE((ByteBuffer<4>{}).empty());
+}
+
+TEST(TestByteBuffer, constructFromInitializerListTruncatesToCapacity) {
+	auto const buffer = ByteBuffer<2>{1, 2, 3, 4};
+	EXPECT_EQ(2U, buffer.size());
+	EXPECT_EQ(1, buffer[0]);
+	EXPECT_EQ(2, buffer[1]);
 }
 
 TEST(TestByteBuffer, writeReplacesContent) {

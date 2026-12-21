@@ -1,7 +1,12 @@
 include(CheckCXXCompilerFlag)
 
-# Require at least C++17
-set(CMAKE_CXX_STANDARD 17)
+# Require at least C++17. A newer standard can be selected with CMAKE_CXX_STANDARD, which Conan's
+# compiler.cppstd setting sets through its toolchain.
+if (NOT CMAKE_CXX_STANDARD)
+    set(CMAKE_CXX_STANDARD 17)
+elseif (CMAKE_CXX_STANDARD EQUAL 98 OR CMAKE_CXX_STANDARD LESS 17)
+    message(FATAL_ERROR "libsolace requires C++17 or newer, but CMAKE_CXX_STANDARD is ${CMAKE_CXX_STANDARD}")
+endif()
 set(CMAKE_CXX_STANDARD_REQUIRED on)
 
 # MSVC takes a different set of flags: everything below this block is for GCC and Clang.

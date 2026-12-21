@@ -1,7 +1,7 @@
 # Working on libsolace
 
 Read [the C++ coding conventions](docs/coding_convention.md) before writing or reviewing C++ in this repository.
-Apply them to library code, examples and tests. Keep changes local and keep the code buildable as C++17.
+Apply them to library code, examples and tests. Keep changes local and keep the code buildable as C++17 through C++23.
 
 - Never allocate implicitly. Resource-owning types are move-only and are created by `make*` factories that take a
   `MemoryManager&` and return `Result<T, Error>`. Containers have a fixed capacity and never grow.

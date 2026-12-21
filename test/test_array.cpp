@@ -22,9 +22,13 @@
 #include <string>   // Non POD subject.
 
 #include <gtest/gtest.h>
+#include "typeDesign.hpp"
 #include "mockTypes.hpp"
 
 using namespace Solace;
+
+static_assert(IsMoveOnly<Array<int32>>, "Array owns its storage");
+static_assert(std::is_nothrow_default_constructible_v<Array<int32>>);
 
 template <typename T, size_t N>
 typename Array<T>::size_type nativeArrayLength(const T (& SOLACE_UNUSED(t))[N]) { return N; }

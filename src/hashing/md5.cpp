@@ -213,14 +213,11 @@ MD5::update(MemoryView input) {
 
 
 MessageDigest MD5::digest() {
-    byte result[16];
-    ByteWriter writer{wrapMemory(result)};
-
     uint32 const high = (_state.bits[0] >> 29) | (_state.bits[1] <<  3);
     uint32 const low  = (_state.bits[0] <<  3);
 
-    byte msglen[8];
-    ByteWriter msgLenWriter{wrapMemory(msglen)};
+    auto msglen = ByteBuffer<8>{};
+    auto msgLenWriter = ByteWriter{msglen};
     msgLenWriter.writeLE(low);
     msgLenWriter.writeLE(high);
 
@@ -228,12 +225,14 @@ MessageDigest MD5::digest() {
     uint32 const padn = (last < 56) ? (56 - last) : (120 - last);
 
     md5_update(_state, md5_padding, padn);
-    md5_update(_state, msglen, 8);
+    md5_update(_state, msglen.data().begin(), msglen.size());
 
+    auto result = ByteBuffer<16>{};
+    auto writer = ByteWriter{result};
     writer.writeLE(_state.state[0]);
     writer.writeLE(_state.state[1]);
     writer.writeLE(_state.state[2]);
     writer.writeLE(_state.state[3]);
 
-    return MessageDigest(writer.viewWritten());
+    return MessageDigest{result.data()};
 }

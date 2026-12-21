@@ -89,6 +89,14 @@ struct ByteBuffer : public ByteBufferBase {
 		write(view);
 	}
 
+	/**
+	 * Construct a buffer holding the given bytes, for example: ByteBuffer<4>{0xDE, 0xAD, 0xBE, 0xEF}.
+	 * @param data Bytes to copy. Only the first capacity() bytes are copied.
+	 */
+	ByteBuffer(std::initializer_list<byte> data) noexcept {
+		write(data);
+	}
+
 	ThisBuffer& swap(ThisBuffer& rhs) noexcept {
 		using std::swap;
 

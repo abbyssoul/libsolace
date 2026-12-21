@@ -25,9 +25,41 @@
 #include <cmath>
 
 #include <gtest/gtest.h>
+#include "typeDesign.hpp"
 #include "mockTypes.hpp"
 
 using namespace Solace;
+
+static_assert(IsMoveOnly<Optional<String>>, "Optional of a move-only type is move-only");
+static_assert(IsNothrowCopyable<Optional<int32>>, "Optional of a copyable type is copyable");
+static_assert(std::is_trivially_copyable_v<Optional<int32>>, "Optional of a trivial type is trivial");
+static_assert(std::is_trivially_copyable_v<Optional<StringView>>);
+static_assert(std::is_trivially_destructible_v<Optional<int32>>);
+static_assert(!std::is_trivially_destructible_v<Optional<String>>);
+static_assert(!std::is_constructible_v<Optional<String>, Optional<String>&>,
+			  "The value constructor must not take over copies of a move-only optional");
+
+
+TEST(TestOptionalCopy, copyOfCopyableValue) {
+	auto const some = Optional<int32>{42};
+	auto const nothing = Optional<int32>{};
+
+	auto someCopy = some;
+	auto nothingCopy = nothing;
+	EXPECT_TRUE(someCopy.isSome());
+	EXPECT_EQ(42, *someCopy);
+	EXPECT_TRUE(nothingCopy.isNone());
+
+	// Copies are independent
+	someCopy = 7;
+	EXPECT_EQ(42, *some);
+
+	someCopy = nothing;
+	EXPECT_TRUE(someCopy.isNone());
+	nothingCopy = some;
+	EXPECT_EQ(42, *nothingCopy);
+}
+static_assert(std::is_nothrow_default_constructible_v<Optional<String>>, "Optional is none by default");
 
 class TestOptional : public testing::Test  {
 

@@ -22,9 +22,12 @@
 #include <solace/exception.hpp>
 
 #include <gtest/gtest.h>
+#include "typeDesign.hpp"
 #include <cstring>
 
 using namespace Solace;
+
+static_assert(IsMoveOnly<StringBuilder>, "StringBuilder owns its buffer");
 
 class TestStringBuilder: public ::testing::Test  {
 

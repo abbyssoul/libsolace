@@ -60,18 +60,6 @@ public:
     /** Construct new character from Unicode code-point value */
 	Char(value_type cp) noexcept;
 
-    /** Copy-Construct character. */
-	Char(Char const& c) noexcept
-		: _value(c._value)
-	{
-    }
-
-    /** Move-Construct character. */
-	Char(Char&& c) noexcept
-		: _value{mv(c._value)}
-	{
-	}
-
     /** Construct new character from array of UTF-8 bytes (octets)
      *
      * @note: Size of array should be no more than <imp. def.> bytes
@@ -165,18 +153,6 @@ public:	 // The only acceptable mutations:
     /** Value swap */
     Char& swap(Char& rhs) noexcept;
 
-    /** Copy assignment */
-	Char& operator= (Char const& rhs) noexcept {
-        Char(rhs).swap(*this);
-
-        return *this;
-    }
-
-    /** Move assignment */
-    Char& operator= (Char&& rhs) noexcept {
-        return swap(rhs);
-    }
-
 public:
 
     static const Char Eof;
@@ -255,7 +231,7 @@ private:
 
     union {
         value_type 	_value;
-		byte		_bytes[kMaxNbBytes + 1];
+		byte		_bytes[kMaxNbBytes];
     };  // Unicode code-point
 
 };

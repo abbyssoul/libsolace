@@ -21,9 +21,13 @@
 #include <solace/error.hpp>    // Class being tested.
 
 #include <gtest/gtest.h>
+#include "typeDesign.hpp"
 #include "mockTypes.hpp"
 
 using namespace Solace;
+
+static_assert(std::is_trivially_copyable_v<Error>, "Error is a cheap value to return");
+static_assert(!std::is_default_constructible_v<Error>, "Error always has a code and a domain");
 
 
 TEST(TestError, constructor) {

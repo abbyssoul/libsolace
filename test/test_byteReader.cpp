@@ -20,8 +20,11 @@
 #include <solace/byteReader.hpp>  // Class being tested
 
 #include <gtest/gtest.h>
+#include "typeDesign.hpp"
 
 using namespace Solace;
+
+static_assert(IsMoveOnly<ByteReader>, "ByteReader may own the resource it reads from");
 
 
 using size_type = ByteReader::size_type;

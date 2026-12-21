@@ -21,8 +21,11 @@
 #include <solace/dialstring.hpp>    // Class being tested.
 
 #include <gtest/gtest.h>
+#include "typeDesign.hpp"
 
 using namespace Solace;
+
+static_assert(std::is_trivially_copyable_v<DialString>, "DialString is a view into the parsed string");
 
 TEST(TestDialString, parsingEmptyStringIsNotOk) {
 	auto res = tryParseDialString("");

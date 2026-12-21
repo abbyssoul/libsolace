@@ -63,14 +63,6 @@ public:
     constexpr ArrayView(decltype(nullptr)) noexcept
     {}
 
-    constexpr ArrayView(ArrayView const& other) noexcept
-		: _memory{other._memory}
-    {}
-
-    constexpr ArrayView(ArrayView&& other) noexcept
-		: _memory{mv(other._memory)}
-    {}
-
 	constexpr ArrayView(MemoryViewType memview) noexcept
 		: _memory{mv(memview)}
 	{}
@@ -87,16 +79,6 @@ public:
         _memory.swap(rhs._memory);
 
         return (*this);
-    }
-
-    ArrayView& operator= (ArrayView const& rhs) noexcept {
-        ArrayView(rhs).swap(*this);
-
-        return *this;
-    }
-
-    ArrayView<T>& operator= (ArrayView&& rhs) noexcept {
-        return swap(rhs);
     }
 
     bool equals(ArrayView const& other) const noexcept {

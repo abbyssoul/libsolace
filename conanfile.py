@@ -85,7 +85,7 @@ class LibsolaceConan(ConanFile):
 
     def build_requirements(self):
         if self._with_tests:
-            self.test_requires("gtest/1.15.0")
+            self.test_requires("gtest/1.18.0")
 
     def generate(self):
         tc = CMakeToolchain(self)

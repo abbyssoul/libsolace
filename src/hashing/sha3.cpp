@@ -59,12 +59,12 @@ Sha3::update(MemoryView SOLACE_UNUSED(input)) {
 
 MessageDigest
 Sha3::digest() {
-    byte result[32];
-    ByteWriter writer{wrapMemory(result)};
+    auto result = ByteBuffer<32>{};
+    auto writer = ByteWriter{result};
 
     for (auto s : _state.state) {
         writer.writeBE(s);
     }
 
-    return MessageDigest(writer.viewWritten());
+    return MessageDigest{result.data()};
 }

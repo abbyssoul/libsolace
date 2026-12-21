@@ -12,7 +12,9 @@ libSolace is the foundation library for several downstream projects, such as
 - **Few standard library dependencies.** The library uses only a handful of standard headers and
   provides its own minimal utilities instead.
 
-The code must build as C++17 (`CMAKE_CXX_STANDARD 17` in [compile_flags.cmake](../cmake/compile_flags.cmake)).
+The code must build as C++17 and as C++23. [compile_flags.cmake](../cmake/compile_flags.cmake) defaults
+`CMAKE_CXX_STANDARD` to 17, and CI also builds with Conan's `compiler.cppstd=23`. Avoid facilities that newer
+standards remove, such as `std::result_of`: use `std::invoke_result_t`.
 Older code doesn't always follow these rules. Write new and changed code to these conventions, and don't
 restyle code you aren't otherwise changing.
 
@@ -193,13 +195,22 @@ prefix when you change that code anyway.
 - **Owning types are move-only.** Delete the copy constructor and copy assignment. Copying is an explicit
   operation through a factory, for example `makeVector(memManager, other)`.
 - **Apply the Rule of Five** to any type that manages a resource. The library's move idiom is:
-  - The move constructor takes fields with `exchange(rhs._field, 0)` or `mv(rhs._field)`.
+  - The move constructor takes fields with `exchange(rhs._field, 0)` or `mv(rhs._field)`. Take a view field
+    with `exchange(rhs._data, MutableMemoryView{})`: views are trivially copyable, so `mv` would leave the
+    source still pointing at the storage.
   - Move assignment delegates to a `noexcept` `swap` member that returns `*this`.
   - The `swap` member opens with `using std::swap;`.
   - A free `inline void swap(X& a, X& b) noexcept { a.swap(b); }` sits next to the class.
 
-  See [`Vector`](../include/solace/vector.hpp) and [`MemoryView`](../include/solace/memoryView.hpp).
-- Plain value and aggregate types follow the Rule of Zero.
+  See [`Vector`](../include/solace/vector.hpp) and [`MemoryResource`](../include/solace/memoryResource.hpp).
+- **Views and plain value types are trivially copyable.** `MemoryView`, `MutableMemoryView`, `StringView`,
+  `ArrayView<T>`, `UUID` and `Char` follow the Rule of Zero, so they are passed and returned in registers.
+  Do not declare their copy or move operations: a moved-from view is unchanged.
+- Wrappers take on the properties of what they hold: `Optional<T>` is copyable when `T` is, and trivially
+  copyable when `T` is.
+- Check these design properties at compile time in the type's test file, with the `IsMoveOnly<T>` and
+  `IsNothrowCopyable<T>` helpers from [test/typeDesign.hpp](../test/typeDesign.hpp) and
+  `static_assert(std::is_trivially_copyable_v<T>)`.
 - Use the library's own utilities from [utils.hpp](../include/solace/utils.hpp) instead of standard
   equivalents. This keeps `<utility>` and its transitive includes out:
 

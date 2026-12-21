@@ -29,10 +29,14 @@
 #include <cmath>
 
 #include <gtest/gtest.h>
+#include "typeDesign.hpp"
 
 #include "mockTypes.hpp"
 
 using namespace Solace;
+
+static_assert(IsMoveOnly<Result<String, Error>>, "Result of a move-only type is move-only");
+static_assert(!std::is_default_constructible_v<Result<int32, Error>>, "Result must be made Ok or an error");
 
 
 class TestResult : public ::testing::Test {

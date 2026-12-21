@@ -57,16 +57,6 @@ public:
     /** Construct an empty memory view */
     constexpr MutableMemoryView() noexcept = default;
 
-    MutableMemoryView(MutableMemoryView const&) noexcept = default;
-    MutableMemoryView& operator= (MutableMemoryView const&) noexcept = default;
-
-    constexpr MutableMemoryView(MutableMemoryView&& rhs) noexcept = default;
-
-    MutableMemoryView& operator= (MutableMemoryView&& rhs) noexcept {
-        return swap(rhs);
-    }
-
-
     /**
      * Construct a memory view from a row pointer and the size
      * @param data A pointer to the contiguous memory region.

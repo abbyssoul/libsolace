@@ -20,8 +20,11 @@
 #include <solace/byteWriter.hpp>  // Class being tested
 
 #include <gtest/gtest.h>
+#include "typeDesign.hpp"
 
 using namespace Solace;
+
+static_assert(IsMoveOnly<ByteWriter>, "ByteWriter may own the resource it writes to");
 
 
 TEST(TestByteWriter, fromByteBuffer) {

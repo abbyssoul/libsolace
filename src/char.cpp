@@ -135,11 +135,6 @@ Char& Char::swap(Char& rhs) noexcept {
 
 
 MemoryView Char::bytes() const noexcept {
-//	size_type len = 0;
-//	while (len < kMaxNbBytes && _bytes[len]) {
-//		++len;
-//	}
-
 	return wrapMemory(_bytes, kRuneLengths[_bytes[0] >> 3]);
 }
 

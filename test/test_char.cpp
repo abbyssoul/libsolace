@@ -23,8 +23,13 @@
 #include <solace/output_utils.hpp>
 
 #include <gtest/gtest.h>
+#include "typeDesign.hpp"
 
 using namespace Solace;
+
+static_assert(IsNothrowCopyable<Char>);
+static_assert(std::is_trivially_copyable_v<Char>, "Char is a plain code-point value");
+static_assert(sizeof(Char) == sizeof(Char::value_type), "Char holds just one code point");
 
 
 TEST(TestChar, testConstruction) {

@@ -86,15 +86,14 @@ encodeBlock(MemoryView block) noexcept {
 	}
 	bits <<= 8 * (Base32hexEncoder::BlockSize - blockSize);
 
-	byte encoded[Base32hexDecoder::BlockSize];
+	auto encoded = frame.storage();
 	auto const nbChars = EncodedChars[blockSize];
 	for (size_type i = 0; i < Base32hexDecoder::BlockSize; ++i) {
 		encoded[i] = (i < nbChars)
 				? Base32hexAlphabet[(bits >> (35 - 5 * i)) & 0x1F]
 				: PadCharacter;
 	}
-
-	frame.write(wrapMemory(encoded));
+	frame.resetSize(Base32hexDecoder::BlockSize);
 
 	return frame;
 }
@@ -129,13 +128,12 @@ decodeBlock(MemoryView block) noexcept {
 	}
 	bits <<= 5 * (Base32hexDecoder::BlockSize - nbChars);
 
-	byte decoded[Base32hexEncoder::BlockSize];
+	auto frame = Base32HexDecoderFrame{};
+	auto decoded = frame.storage();
 	for (size_type i = 0; i < nbBytes; ++i) {
 		decoded[i] = static_cast<byte>(bits >> (32 - 8 * i));
 	}
-
-	auto frame = Base32HexDecoderFrame{};
-	frame.write(wrapMemory(decoded, nbBytes));
+	frame.resetSize(nbBytes);
 
 	return Ok(frame);
 }

@@ -21,10 +21,14 @@
 #include <solace/exception.hpp>
 
 #include <gtest/gtest.h>
+#include "typeDesign.hpp"
 
 #include <cstring>
 
 using namespace Solace;
+
+static_assert(IsMoveOnly<String>, "String owns its storage");
+static_assert(std::is_nothrow_default_constructible_v<String>);
 
 using array_size_t = ArrayView<String>::size_type;
 const char* kSomeConstString = "Some static string";

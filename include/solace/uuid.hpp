@@ -68,27 +68,11 @@ public:
     /** Construct default randomly generated UUID */
     UUID() noexcept;
 
-    /** Move-Construct the UUID */
-    UUID(UUID&& rhs) noexcept;
-
-    /** Copy Construct the UUID */
-    UUID(UUID const& rhs) noexcept;
-
     UUID(byte const bytes[StaticSize]) noexcept;
 
 public:
 
     UUID& swap(UUID& rhs) noexcept;
-
-    UUID& operator= (UUID&& rhs) noexcept {
-        return swap(rhs);
-    }
-
-    UUID& operator= (UUID const& rhs) noexcept {
-        UUID(rhs).swap(*this);
-
-        return *this;
-    }
 
     bool equals(UUID const& rhs) const noexcept;
 

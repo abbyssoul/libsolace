@@ -68,7 +68,7 @@ public:
     constexpr MemoryResource() noexcept = default;
 
     constexpr MemoryResource(MemoryResource&& rhs) noexcept
-		: _data{mv(rhs._data)}
+		: _data{exchange(rhs._data, MutableMemoryView{})}
         , _disposer{exchange(rhs._disposer, nullptr)}
     {
     }
