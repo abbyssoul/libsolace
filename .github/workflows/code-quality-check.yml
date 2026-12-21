@@ -23,5 +23,12 @@ jobs:
       - name: Cpplint
         run: make cpplint
 
+      # The Makefile builds the cppcheck version it pins: keep the build between runs
+      - name: Cache cppcheck
+        uses: actions/cache@v6
+        with:
+          path: tools/cppcheck-*
+          key: cppcheck-${{ runner.os }}-${{ hashFiles('Makefile.in') }}
+
       - name: Cppcheck
         run: make cppcheck

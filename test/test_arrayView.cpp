@@ -261,7 +261,7 @@ TEST_F(TestArrayView, testConstructionFromMemoryResource) {
 
 
 TEST_F(TestArrayView, testCopyConstruction) {
-    int src[16];
+    int src[16]{};
     const ArrayView<int>::size_type srcSize = sizeof(src) / sizeof(int);
     generateTestArray(src, fillOdd);
 
@@ -296,7 +296,7 @@ TEST_F(TestArrayView, testCopyConstruction) {
 
 TEST_F(TestArrayView, testCopy) {
     {
-        int src[16];
+        int src[16]{};
         generateTestArray(src, fillOdd);
 
         ArrayView<int> a1;
@@ -603,7 +603,7 @@ TEST_F(TestArrayView, testEquals_EmptyArray) {
 }
 
 TEST_F(TestArrayView, testEquals_IntegralType) {
-    int src[32];
+    int src[32]{};
     generateTestArray(src, fillOdd);
 
     auto array = arrayView(src);
@@ -746,7 +746,7 @@ TEST_F(TestArrayView, testEquals_NonPodType) {
 }
 
 TEST_F(TestArrayView, testIndexOf) {
-    int src[16];
+    int src[16]{};
     generateTestArray(src, [](size_t i) { return (2*static_cast<int>(i) - 1); });
 
     auto array = arrayView(src);
@@ -781,7 +781,7 @@ TEST_F(TestArrayView, testContains) {
         EXPECT_TRUE(!ArrayView<int>().contains(2*3 - 1));
     }
 
-    int src[24];
+    int src[24]{};
     generateTestArray(src, [](size_t i) { return static_cast<int>(i)*2 + 3; });
 
 
@@ -802,7 +802,7 @@ TEST_F(TestArrayView, testContains) {
 }
 
 TEST_F(TestArrayView, testFillWithConstValue) {
-    int src[24];
+    int src[24]{};
     auto array = arrayView(src);
 
     array.fill(42);
@@ -836,7 +836,7 @@ TEST_F(TestArrayView, testFillWithConstExplosiveValue) {
 }
 
 TEST_F(TestArrayView, testFillWithGenerator) {
-    int src[24];
+    int src[24]{};
     auto array = arrayView(src);
 
     array.fill([](ArrayView<int>::size_type i) { return static_cast<int>(i)*2 - 187; });
@@ -848,7 +848,7 @@ TEST_F(TestArrayView, testFillWithGenerator) {
 
 
 TEST_F(TestArrayView, slice) {
-    int src[24];
+    int src[24]{};
     auto array = arrayView(src);
 
     array.fill([](ArrayView<int>::size_type i) { return static_cast<int>(i); });

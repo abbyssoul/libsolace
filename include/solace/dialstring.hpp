@@ -50,7 +50,8 @@ inline constexpr AtomValue kProtocolTIPC 	= atom("tipc");
  *
  */
 struct DialString {
-	AtomValue 	protocol;	 //!< Atom value used to identify network protocol used to connect to a resource (tcp, unix, udp, sctp etc.)
+	/// Atom value used to identify network protocol used to connect to a resource (tcp, unix, udp, sctp etc.)
+	AtomValue 	protocol{};
 	StringView 	address;	 //!< Network address of remote resource. Usually IP, FQDN or file name.
 	StringView 	service{};	 //!< Optional name of a service to connect to. In case of TCP/UDP it is usually be port number.
 };

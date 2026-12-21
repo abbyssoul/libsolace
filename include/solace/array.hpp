@@ -346,7 +346,7 @@ makeArray(MemoryManager& memManager, typename Array<T>::size_type initialSize, T
 	}
 
 	auto src  = arrayView(carray, arraySize);				// No except
-	auto dest = arrayView<T>(maybeBuffer.unwrap().view());	// No except
+	auto dest = arrayView<T>(maybeBuffer.unwrap().view());  // No except
 
 	CopyConstructArray_<RemoveConst<T>, Decay<T*>, false>::apply(dest, src);  // May throw if copy-ctor throws
 
@@ -437,4 +437,4 @@ makeArrayOf(Args&&... args) {
 
 
 }  // End of namespace Solace
-#endif	// SOLACE_ARRAY_HPP
+#endif  // SOLACE_ARRAY_HPP

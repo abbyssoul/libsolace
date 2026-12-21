@@ -99,7 +99,6 @@ public:
         , build{}
     {}
 
-	// cppcheck-suppress passedByValue
 	Version(value_type aMajor, value_type aMinor, value_type aPatch, String aPre)
         : majorNumber{aMajor}
         , minorNumber{aMinor}
@@ -109,7 +108,6 @@ public:
     {}
 
 	/** Construct the version object by specifying all components */
-    // cppcheck-suppress passedByValue
     Version(value_type aMajor, value_type aMinor, value_type aPatch, String aPre, String aBuild)
         : majorNumber{aMajor}
         , minorNumber{aMinor}
@@ -119,7 +117,6 @@ public:
 	{}
 
     /** Construct the version object by specifying all components */
-    // cppcheck-suppress passedByValue
     Version(value_type aMajor, value_type aMinor, value_type aPatch, StringLiteral aPre, StringLiteral aBuild)
         : majorNumber{aMajor}
         , minorNumber{aMinor}

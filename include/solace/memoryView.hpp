@@ -305,15 +305,6 @@ bool operator!= (MemoryView const& lhs, MemoryView const& rhs) noexcept {
 }
 
 
-//MemoryView::const_iterator
-//safeAdvance(MemoryView::const_iterator i, MemoryView::const_iterator end, MemoryView::size_type distance) {
-//	while (i != end && distance > 0) {
-//		--distance;
-//		++i;
-//	}
-
-//	return i;
-//}
 
 
 }  // End of namespace Solace

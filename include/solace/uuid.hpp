@@ -108,12 +108,10 @@ public:
     }
 
     const_iterator end() const noexcept {
-        // cppcheck-suppress pointerOutOfBounds
         return _bytes + size();
     }
 
     iterator end() noexcept {
-        // cppcheck-suppress pointerOutOfBounds
         return _bytes + size();
     }
 

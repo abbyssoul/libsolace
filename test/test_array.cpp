@@ -58,7 +58,6 @@ protected:
                 --TotalCount;
             }
 
-			// cppcheck-suppress passedByValue
 			NonPodStruct(int i, std::string inStr) noexcept
 				: iValue{i}
 				, str{mv(inStr)}
@@ -106,7 +105,6 @@ protected:
             {
             }
 
-			// cppcheck-suppress passedByValue
 			DerivedNonPodStruct(int x, float f, std::string inStr)
 				: NonPodStruct{x, mv(inStr)}
 				, fValue{f}

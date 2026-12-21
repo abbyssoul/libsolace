@@ -313,7 +313,7 @@ TEST(TestStringView, testSplitByChar) {
     {
         int acc = 0;
         // Splitting empty string gives you 1 item in a collection - empty string
-		StringView().split('x', [&acc](StringView ) noexcept {
+		StringView().split('x', [&acc](StringView) noexcept {
             ++acc;
         });
         EXPECT_EQ(1, acc);
@@ -400,7 +400,7 @@ TEST(TestStringView, testSplitByStringToken) {
     {
         int acc = 0;
         // Splitting empty string gives you 1 item in a collection - empty string
-		StringView().split("tok", [&acc](StringView ) noexcept {
+		StringView().split("tok", [&acc](StringView) noexcept {
             ++acc;
         });
         EXPECT_EQ(1, acc);

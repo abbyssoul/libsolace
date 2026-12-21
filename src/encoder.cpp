@@ -26,9 +26,3 @@ using namespace Solace;
 Encoder::~Encoder() = default;
 
 
-//Result<void, Error>
-//Encoder::write(ByteReader& src) {
-//    auto const remaining = src.remaining();
-//	return write(src.viewRemaining())
-//			.then([&src, remaining]() { return src.advance(remaining); });
-//}

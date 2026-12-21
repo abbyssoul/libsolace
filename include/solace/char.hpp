@@ -45,9 +45,6 @@ struct Char final {
     // Max bytes used for a representation
 	static constexpr size_type kMaxNbBytes = 4;
 
-//	U+FFFD (�) is used in Unicode to represent a decoding error.
-	static const Char kReplacementCharacter;
-
 public:
     /** Default constructor for <empty> character. */
 	constexpr Char() noexcept
@@ -152,10 +149,6 @@ public:	 // The only acceptable mutations:
 
     /** Value swap */
     Char& swap(Char& rhs) noexcept;
-
-public:
-
-    static const Char Eof;
 
 public:
 

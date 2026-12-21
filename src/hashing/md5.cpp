@@ -182,7 +182,7 @@ void md5_update(MD5::State& ctx, MemoryView::const_iterator input, MD5::size_typ
 
 MD5::MD5() noexcept
 	: _state{
-		{0,0},
+		{0, 0},
 		{0x67452301,
 		  0xEFCDAB89,
 		  0x98BADCFE,

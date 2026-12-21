@@ -329,7 +329,9 @@ TEST(TestMemoryView, testSlice) {
 TEST(TestMemoryView, testGreadySlice) {
     byte src[64];
     byte i = 0;
-    for (auto& a : src) { a = i++; }
+    for (auto& a : src) {
+		a = i++;
+	}
 
     // Overslicing
     {

@@ -22,24 +22,17 @@
 
 #include "solace/mutableMemoryView.hpp"
 
-//#include <cstdio>
 #include <cctype>
 #include <cstring>
 
 
 using namespace Solace;
 
-//const Char Char::Eof{static_cast<value_type>(EOF)};
-
-//	U+FFFD  (�) is used in Unicode to represent a decoding error.
-//const Char Char::kReplacementCharacter{0xFFFD};
-
-
 namespace /*anonymous*/ {
 
 // Rune size lengths table
 static const uint8 kRuneLengths[] = {
-//	0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10,11,12,13,14,15
+// 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15
 	1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
 	0, 0, 0, 0, 0, 0, 0, 0, 2, 2, 2, 2, 3, 3, 4, 0
 };
@@ -100,7 +93,7 @@ to_utf8(MutableMemoryView dest, Char::value_type cp) {
 	return;
 }
 
-} // namespace
+}  // namespace
 
 
 

@@ -80,12 +80,7 @@ template <size_t N>
 struct EncoderFrame : public ByteBuffer<N> {
 	using ByteBufferN = ByteBuffer<N>;
 	using ByteBufferN::ByteBufferN;
-
-	EncoderFrame<N>& operator= (std::initializer_list<byte> data) noexcept {
-		ByteBuffer<N>::write(data);
-
-		return *this;
-	}
+	using ByteBufferN::operator=;
 
 	/** Get string view of the frame data */
 	StringView view() const noexcept { return StringView{ByteBuffer<N>::data()}; }

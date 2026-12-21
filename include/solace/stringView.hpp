@@ -343,7 +343,9 @@ struct LIFETIME_HINT_POINTER(char) StringView {
 
     template<typename Callable>
 	std::enable_if_t<isCallable<Callable, StringView, StringView::size_type, StringView::size_type>::value, size_type>
-	split(StringView delim, Callable&& f) const noexcept(std::is_nothrow_invocable_v<Callable, StringView, StringView::size_type, StringView::size_type>) {
+	split(StringView delim, Callable&& f) const
+		noexcept(std::is_nothrow_invocable_v<Callable, StringView, StringView::size_type, StringView::size_type>)
+	{
         auto const delimLength = delim.size();
         auto const thisSize = size();
         size_type delimCount = 0;

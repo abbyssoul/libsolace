@@ -155,8 +155,9 @@ bool Path::startsWith(const Path& other) const {
     if (empty())
         return other.empty();
 
+    // A non-empty path does not start with an empty one
     if (other.empty())
-        return empty();
+        return false;
 
     if (other.length() > length())
         return false;
@@ -179,8 +180,9 @@ bool Path::endsWith(const Path& other) const {
         return other.empty();
     }
 
+    // A non-empty path does not end with an empty one
     if (other.empty()) {
-        return empty();
+        return false;
     }
 
     if (other.length() > length()) {

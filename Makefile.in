@@ -27,7 +27,9 @@ DOC_DIR = docs
 DOC_TARGET_HTML = $(DOC_DIR)/html
 
 COVERAGE_REPORT = coverage.info
-CPPCHECK_VERSION = '2.3'
+CPPCHECK_VERSION = 2.23.0
+# Each version has its own directory, so changing the version fetches and builds it again
+CPPCHECK_DIR = tools/cppcheck-$(CPPCHECK_VERSION)
 
 ifdef sanitize
 	SANITIZE = ON
@@ -134,21 +136,22 @@ ANALYZE_MAKE: $(ANALYZE_DIR)
 	mkdir -p $(ANALYZE_DIR)
 	cd $(ANALYZE_DIR) && cmake -DCMAKE_C_COMPILER=$(shell which scan-build) ..
 
-tools/cppcheck:
-	# Getting latest cppcheck
+$(CPPCHECK_DIR):
 	# Fix cppcheck version to as master may be is borked sometimes
-	git clone -b ${CPPCHECK_VERSION} --single-branch --depth 1 https://github.com/danmar/cppcheck.git tools/cppcheck
+	git clone -b $(CPPCHECK_VERSION) --single-branch --depth 1 https://github.com/danmar/cppcheck.git $(CPPCHECK_DIR)
 
-tools/cppcheck/cppcheck: tools/cppcheck
-	$(MAKE) -j2 -C tools/cppcheck cppcheck
+$(CPPCHECK_DIR)/cppcheck: | $(CPPCHECK_DIR)
+	$(MAKE) -j$(shell nproc 2>/dev/null || echo 2) -C $(CPPCHECK_DIR) cppcheck
 
 
 # TODO: Extra cppcheck options to consider: --enable=style,unusedFunction --inconclusive
 # note: don't use --enable=all, 'cause `style` is too verbose
 .PHONY: cppcheck
-cppcheck: $(MODULE_HEADERS) $(MODULE_SRC) tools/cppcheck/cppcheck
-	tools/cppcheck/cppcheck --std=c++20 -D __linux__ -D __x86_64__ --inline-suppr -q --error-exitcode=2 \
+cppcheck: $(MODULE_HEADERS) $(MODULE_SRC) $(CPPCHECK_DIR)/cppcheck
+	$(CPPCHECK_DIR)/cppcheck --std=c++20 -D __linux__ -D __x86_64__ --inline-suppr -q --error-exitcode=2 \
+	--check-level=exhaustive -j $(shell nproc 2>/dev/null || echo 2) \
 	--enable=warning,performance,portability,information,missingInclude \
+	--suppress=missingIncludeSystem --suppress=checkersReport \
 	--report-progress \
 	-I include -i test/ci ${SRC_DIR} ${TEST_DIR} examples
 
@@ -243,4 +246,4 @@ debian-clean:
 .PHONY: clean
 clean:
 	$(RM) -rf $(DOC_TARGET_HTML) $(BUILD_DIR) $(COVERAGE_REPORT)
-	$(RM) tools/cppcheck/cppcheck
+	$(RM) $(CPPCHECK_DIR)/cppcheck

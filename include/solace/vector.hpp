@@ -405,9 +405,9 @@ makeVector(MemoryManager& memManager, ArrayView<T const> array) {
 		return maybeBuffer.moveError();
 	}
 
-	auto dest = arrayView<T>(maybeBuffer.unwrap().view());	// No except
+	auto dest = arrayView<T>(maybeBuffer.unwrap().view());  // No except
 
-	CopyConstructArray_<RemoveConst<T>, Decay<T*>, false>::apply(dest, array);	// May throw if copy-ctor throws
+	CopyConstructArray_<RemoveConst<T>, Decay<T*>, false>::apply(dest, array);  // May throw if copy-ctor throws
 
 	return makeVector<T>(maybeBuffer.moveResult(), array.size());
 }
@@ -545,4 +545,4 @@ makeVectorOf(Args&&... args) {
 
 
 }  // End of namespace Solace
-#endif	// SOLACE_VECTOR_HPP
+#endif  // SOLACE_VECTOR_HPP

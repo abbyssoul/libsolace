@@ -218,7 +218,7 @@ void sha1_update(Sha1::State& ctx, const byte input[], Sha1::size_type ilen) {
 
 Sha1::Sha1() noexcept
 	: _state{
-			{0,0},
+			{0, 0},
 		  /* SHA1 initialization constants */
 			{0x67452301, 0xEFCDAB89, 0x98BADCFE, 0x10325476, 0xC3D2E1F0},
 			{0}

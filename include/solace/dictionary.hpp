@@ -58,8 +58,8 @@ public:
 	using size_type = typename ValueSet::size_type;
 
 	struct Entry {
-		key_type	key;
-		value_type	value;
+		key_type	key{};
+		value_type	value{};
 	};
 
 	struct EntryConstRef {

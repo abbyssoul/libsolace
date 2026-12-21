@@ -201,8 +201,8 @@ TEST(TestString, testLength) {
     EXPECT_EQ(0, source.length());
     EXPECT_EQ(5, world.length());
 
+	// length() is the number of bytes, not code points: "привет" has 6 code points in 12 bytes.
 	EXPECT_EQ(12, utfword.length());
-//	EXPECT_EQ(6, utfword.length());
 }
 
 
