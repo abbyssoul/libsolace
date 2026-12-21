@@ -37,6 +37,7 @@ set(SOURCE_FILES
         hashing/murmur3.cpp
         hashing/sha1.cpp
         hashing/sha2.cpp
+        hashing/keccak.cpp
         hashing/sha3.cpp
         )
 

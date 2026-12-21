@@ -16,55 +16,89 @@
 /*******************************************************************************
  * libSolace
  *	@file		solace/hashing/sha3.cpp
- *	@brief		Implementation of SHA-3 hashing algorithm
+ *	@brief		Implementation of SHA-3 hash functions and SHAKE extendable-output functions
  ******************************************************************************/
 #include "solace/hashing/sha3.hpp"
+#include "solace/byteBuffer.hpp"
+#include "solace/array.hpp"
+#include "solace/assert.hpp"
 
 using namespace Solace;
 using namespace Solace::hashing;
 
 
-static const StringLiteral SHA_3_NAME = "SHA3";
-
-
-Sha3::Sha3() noexcept
-    : _state {
-          {0, 0},
-          {0},
-          {0}
-      }
-{
-}
-
-
+template <size_t DigestBits>
 StringView
-Sha3::algorithm() const noexcept {
-    return SHA_3_NAME;
+Sha3Hash<DigestBits>::algorithm() const noexcept {
+	if constexpr (DigestBits == 224) {
+		return StringLiteral{"SHA3-224"};
+	} else if constexpr (DigestBits == 256) {
+		return StringLiteral{"SHA3-256"};
+	} else if constexpr (DigestBits == 384) {
+		return StringLiteral{"SHA3-384"};
+	} else {
+		return StringLiteral{"SHA3-512"};
+	}
 }
 
 
-Sha3::size_type
-Sha3::digestLength() const noexcept {
-    return 256;
-}
-
-
+template <size_t DigestBits>
 HashingAlgorithm&
-Sha3::update(MemoryView SOLACE_UNUSED(input)) {
-    // TODO(abbyssoul): Not implemented yet.
+Sha3Hash<DigestBits>::update(MemoryView input) {
+	_sponge.absorb(input);
 
-    return (*this);
+	return (*this);
 }
 
 
+template <size_t DigestBits>
 MessageDigest
-Sha3::digest() {
-    auto result = ByteBuffer<32>{};
-    auto writer = ByteWriter{result};
+Sha3Hash<DigestBits>::digest() {
+	if (_sponge.isSqueezing()) {
+		raiseInvalidStateError("Sha3::digest(): the digest has already been computed");
+	}
 
-    for (auto s : _state.state) {
-        writer.writeBE(s);
-    }
+	auto result = ByteBuffer<DigestSize>{};
+	_sponge.squeeze(result.storage());
+	result.resetSize(DigestSize);
 
-    return MessageDigest{result.data()};
+	return MessageDigest{result.data()};
 }
+
+
+template <size_t SecurityBits>
+StringView
+ShakeHash<SecurityBits>::algorithm() const noexcept {
+	if constexpr (SecurityBits == 128) {
+		return StringLiteral{"SHAKE128"};
+	} else {
+		return StringLiteral{"SHAKE256"};
+	}
+}
+
+
+template <size_t SecurityBits>
+HashingAlgorithm&
+ShakeHash<SecurityBits>::update(MemoryView input) {
+	_sponge.absorb(input);
+
+	return (*this);
+}
+
+
+template <size_t SecurityBits>
+MessageDigest
+ShakeHash<SecurityBits>::digest() {
+	auto output = makeArray<byte>(_digestSize).moveResult();
+	_sponge.squeeze(output.view().view());
+
+	return MessageDigest{mv(output)};
+}
+
+
+template class Solace::hashing::Sha3Hash<224>;
+template class Solace::hashing::Sha3Hash<256>;
+template class Solace::hashing::Sha3Hash<384>;
+template class Solace::hashing::Sha3Hash<512>;
+template class Solace::hashing::ShakeHash<128>;
+template class Solace::hashing::ShakeHash<256>;

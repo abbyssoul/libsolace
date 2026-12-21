@@ -38,6 +38,7 @@ set(TEST_SOURCE_FILES
         hashing/test_murmur3.cpp
         hashing/test_sha1.cpp
         hashing/test_sha256.cpp
+        hashing/test_sha3.cpp
         )
 
 enable_testing()
