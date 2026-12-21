@@ -47,7 +47,7 @@ struct ErrorString {
 	{}
 
 	ErrorString& operator= (ErrorString&& rhs) noexcept {
-		_size = exchange(rhs._size, 0);
+		_size = exchange(rhs._size, size_type{0});
 		_message = exchange(rhs._message, nullptr);
 
 		return *this;
@@ -114,7 +114,7 @@ struct StringWriter {
 
 	details::ErrorString build() noexcept {
 		_size = 0;
-		return {exchange(_buffer, nullptr), exchange(_offset, 0)};
+		return {exchange(_buffer, nullptr), exchange(_offset, size_type{0})};
 	}
 
 	size_type		_size;

@@ -126,6 +126,14 @@
 #endif
 
 
+//! Pointer aliasing hint: no other pointer refers to the same object.
+#if defined(_MSC_VER)
+#define SOLACE_RESTRICT __restrict
+#else
+#define SOLACE_RESTRICT __restrict__
+#endif
+
+
 #if __clang__ && __clang_major__ > 11
 #define LIFETIME_HINT_POINTER(T) [[gsl::Pointer(T)]]
 #define LIFETIME_HINT_OWNER(T) [[gsl::Owner(T)]]

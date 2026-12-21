@@ -49,7 +49,7 @@ uint32
 Solace::registerErrorDomain(AtomValue categoryId, ErrorDomain& domain) noexcept {
     kErrorDomainMap.put(categoryId, &domain);
 
-    return kErrorDomainMap.size();
+    return narrow_cast<uint32>(kErrorDomainMap.size());
 }
 
 

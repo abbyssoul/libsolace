@@ -80,6 +80,21 @@ TEST(TestChar, testEquality) {
 	EXPECT_TRUE(!a.equals(b));
 }
 
+TEST(TestChar, nulCodePointIsOneByte) {
+	auto const c = Char{0U};
+	EXPECT_EQ(1U, c.bytes().size());
+	EXPECT_EQ(0, c.bytes()[0]);
+	EXPECT_EQ(static_cast<Char::value_type>(0), c.codePoint());
+}
+
+TEST(TestChar, outOfRangeCodePointEncodesReplacementCharacter) {
+	auto const c = Char{static_cast<Char::value_type>(0x110000)};
+	EXPECT_EQ(3U, c.bytes().size());
+	EXPECT_EQ(0xEF, c.bytes()[0]);
+	EXPECT_EQ(0xBF, c.bytes()[1]);
+	EXPECT_EQ(0xBD, c.bytes()[2]);
+}
+
 TEST(TestChar, unicodeUTF8) {
 	{
 		auto const c = Char{'$'};

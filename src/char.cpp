@@ -43,7 +43,7 @@ static const int kShiftc[] = {   0,	  18,	12,		6,		0};
 
 
 typedef struct {
-	char mask;    /* char data will be bitwise AND with this */
+	byte mask;    /* char data will be bitwise AND with this */
 	byte lead;    /* start bytes of current char in utf-8 encoded character */
 	uint32_t beg; /* beginning of codepoint range */
 	uint32_t end; /* end of codepoint range */
@@ -60,37 +60,38 @@ utf_t utf[] = {
 };
 
 
-Char::size_type
-codepoint_len(Char::value_type cp) {
-	Char::size_type len = 0;
-	for (auto const& u : utf) {  // Count-if
-		if ((cp >= u.beg) && (cp <= u.end)) {
-			break;
-		}
+//! Code point encoded in place of one that UTF-8 can not represent.
+constexpr Char::value_type ReplacementCodePoint = 0xFFFD;
 
-		++len;
+/// Number of UTF-8 bytes needed to encode the code point, or 0 if it is out of range.
+Char::size_type
+codepoint_len(Char::value_type cp) noexcept {
+	// utf[0] describes continuation bytes, so lead byte ranges start at 1.
+	for (Char::size_type len = 1; len < 5; ++len) {
+		if ((cp >= utf[len].beg) && (cp <= utf[len].end)) {
+			return len;
+		}
 	}
 
-	if (len > 4) /* Out of bounds */
-		return -1;
-
-	return len;
+	return 0;
 }
 
 void
 to_utf8(MutableMemoryView dest, Char::value_type cp) {
-	const int bytes = codepoint_len(cp);
-
-	int shift = utf[0].bits_stored * (bytes - 1);
-	dest[0] = (cp >> shift & utf[bytes].mask) | utf[bytes].lead;
-	shift -= utf[0].bits_stored;
-
-	for (int i = 1; i < bytes; ++i) {
-		dest[i] = (cp >> shift & utf[0].mask) | utf[0].lead;
-		shift -= utf[0].bits_stored;
+	auto bytes = codepoint_len(cp);
+	if (bytes == 0) {
+		cp = ReplacementCodePoint;
+		bytes = codepoint_len(cp);
 	}
 
-	return;
+	auto const tailBits = utf[0].bits_stored;
+	auto shift = tailBits * (bytes - 1);
+	dest[0] = static_cast<byte>(((cp >> shift) & utf[bytes].mask) | utf[bytes].lead);
+
+	for (Char::size_type i = 1; i < bytes; ++i) {
+		shift -= tailBits;
+		dest[i] = static_cast<byte>(((cp >> shift) & utf[0].mask) | utf[0].lead);
+	}
 }
 
 }  // namespace

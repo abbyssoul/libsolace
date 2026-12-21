@@ -23,6 +23,7 @@
 #ifndef SOLACE_DETAILS_ARRAY_UTILS_HPP
 #define SOLACE_DETAILS_ARRAY_UTILS_HPP
 
+#include "solace/libsolace_config.hpp"
 #include "solace/utils.hpp"
 #include "solace/arrayView.hpp"
 
@@ -89,7 +90,7 @@ struct CopyConstructArray_<T, Iterator, move, true> {
     // Since both the copy constructor and assignment operator are trivial, we know that assignment
     // is equivalent to copy-constructing. So we can make this case somewhat easier for the
     // compiler to optimize.
-    static inline T* apply(T* __restrict__ pos, Iterator start, Iterator end) {
+    static inline T* apply(T* SOLACE_RESTRICT pos, Iterator start, Iterator end) {
         while (start != end) {
             *pos++ = *start++;
         }
