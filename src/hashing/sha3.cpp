@@ -38,13 +38,13 @@ Sha3::Sha3() noexcept
 
 
 StringView
-Sha3::getAlgorithm() const {
+Sha3::algorithm() const noexcept {
     return SHA_3_NAME;
 }
 
 
 Sha3::size_type
-Sha3::getDigestLength() const {
+Sha3::digestLength() const noexcept {
     return 256;
 }
 

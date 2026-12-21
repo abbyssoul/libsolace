@@ -33,7 +33,7 @@ namespace hashing {
  * Implementation of Sha-2 cryptographic hashing algorithm.
  * This is SHA-256 with 256-bit (32 bytes) digest.
  */
-class Sha256 :
+class Sha256 final :
         public HashingAlgorithm {
 public:
     using HashingAlgorithm::size_type;
@@ -54,13 +54,13 @@ public:
      * Get a string name of the hashing algorithm.
      * @return A string name of the hashing algorithm.
      */
-    StringView getAlgorithm() const override;
+	StringView algorithm() const noexcept override;
 
     /**
      * Get a length of the digest in bytes.
      * @return Length of the digest produced by this algorithm.
      */
-    size_type getDigestLength() const override;
+	size_type digestLength() const noexcept override;
 
     /**
      * Update the digest with the given input.
@@ -69,7 +69,7 @@ public:
      */
     HashingAlgorithm& update(MemoryView input) override;
 
-    /*
+	/**
      * Completes the hash computation by performing final operations such as padding.
      * @return An array of bytes representing message digest.
      */

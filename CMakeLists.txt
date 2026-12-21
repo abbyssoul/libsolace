@@ -1,5 +1,9 @@
-cmake_minimum_required(VERSION 3.12)
-project(solace)
+cmake_minimum_required(VERSION 3.15)
+project(solace 
+  DESCRIPTION "library of High Reliability and HPC components"
+  LANGUAGES CXX
+)
+
 set(PROJECT_DESCRIPTION "library of High Reliability and HPC components")
 
 option(COVERAGE "Generate coverage data" OFF)

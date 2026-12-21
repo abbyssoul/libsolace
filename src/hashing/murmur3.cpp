@@ -317,13 +317,13 @@ void MurmurHash3_x64_128(const byte* data, const Murmur3_128::size_type len, uin
 //-----------------------------------------------------------------------------
 
 
-StringView Murmur3_32::getAlgorithm() const {
+StringView Murmur3_32::algorithm() const noexcept {
     return MURMUR3_32_NAME;
 }
 
 
 Murmur3_32::size_type
-Murmur3_32::getDigestLength() const {
+Murmur3_32::digestLength() const noexcept {
     return 32;
 }
 
@@ -338,8 +338,6 @@ HashingAlgorithm& Murmur3_32::update(MemoryView input) {
 MessageDigest Murmur3_32::digest() {
     byte result[4];
     ByteWriter writer{wrapMemory(result)};
-
-//    putUint32_BE(_hash[0], result, 0);
     writer.writeBE(_hash[0]);
 
     return MessageDigest(writer.viewWritten());
@@ -350,12 +348,14 @@ MessageDigest Murmur3_32::digest() {
 //-----------------------------------------------------------------------------
 
 
-StringView Murmur3_128::getAlgorithm() const {
+StringView
+Murmur3_128::algorithm() const noexcept {
     return MURMUR3_128_NAME;
 }
 
 
-Murmur3_128::size_type Murmur3_128::getDigestLength() const {
+Murmur3_128::size_type
+Murmur3_128::digestLength() const noexcept {
     return 128;
 }
 

@@ -69,8 +69,8 @@ public:
 
     /**
      * Construct a memory view from a row pointer and the size
-     * @param data A pointer to the contigues memory region.
-     * @param dataSize The size of the contigues memory region.
+     * @param data A pointer to the contiguous memory region.
+     * @param dataSize The size of the contiguous memory region.
      *
      * @throws IllegalArgumentException if the `data` is nullptr while size is non-zero.
      */
@@ -210,7 +210,7 @@ public:
  *
  * @param data Pointer the memory to wrap
  * @param size Size in bytes of the allocated memory segment
- * @param freeFunc A funcion to call when the wrapper object is destroyed.
+ * @param freeFunc A function to call when the wrapper object is destroyed.
  * This can be used to free the memory pointed by the data pointed as the MemoryView does not assume the ownership.
  *
  * @return MemoryView object wrapping the memory address given

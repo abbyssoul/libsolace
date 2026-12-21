@@ -46,6 +46,7 @@ ByteWriter::position(size_type newPosition) noexcept {
     }
 
     _position = newPosition;
+    extendTargetSize();
 
     return Ok();
 }
@@ -58,6 +59,7 @@ ByteWriter::advance(size_type increment) noexcept {
     }
 
     _position += increment;
+    extendTargetSize();
 
     return Ok();
 }

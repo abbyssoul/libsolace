@@ -74,7 +74,7 @@ In order to build this project, following tools must be present in the system:
 * cmake (version 3.12 and above)
 * conan - [Conan](https://conan.io/) package and dependency management.
 * doxygen (for documentation generation)
-* cppcheck (static code analysis, the latest version from git is used as part of the 'codecheck' build step)
+* cppcheck (static code analysis, the latest version from git is used as part of the `codecheck` build step)
 * cpplint (for static code analysis in addition to cppcheck)
 * valgrind (for runtime code quality verification)
 
@@ -152,7 +152,7 @@ The library is designed with the following platforms in mind:
 
 ## Design
 Main goal of design for this library is to make declarative programming in C++ easy.
-As a result a number of similir data structures provided are inspired by othre functional languages.
+As a result a number of similar data structures provided are inspired by other functional languages.
 So some of the concepts and types might fill familiar if you have previous experience with Rust, Java, Python etc.
 - Fixed-size integral types:
     - Fix sized integral types:

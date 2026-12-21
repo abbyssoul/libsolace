@@ -20,23 +20,95 @@
 *******************************************************************************/
 #include "solace/char.hpp"
 
-#include <cstdio>
+#include "solace/mutableMemoryView.hpp"
+
+//#include <cstdio>
 #include <cctype>
 #include <cstring>
 
 
-using Solace::byte;
-using Solace::Char;
-using Solace::MemoryView;
+using namespace Solace;
+
+//const Char Char::Eof{static_cast<value_type>(EOF)};
+
+//	U+FFFD  (�) is used in Unicode to represent a decoding error.
+//const Char Char::kReplacementCharacter{0xFFFD};
 
 
-const Char Char::Eof {static_cast<value_type>(EOF)};
+namespace /*anonymous*/ {
+
+// Rune size lengths table
+static const uint8 kRuneLengths[] = {
+//	0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10,11,12,13,14,15
+	1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+	0, 0, 0, 0, 0, 0, 0, 0, 2, 2, 2, 2, 3, 3, 4, 0
+};
+
+static const int kMasks[]  = {0x00, 0x7f, 0x1f,  0x0f,	 0x07};
+static const int kShiftc[] = {   0,	  18,	12,		6,		0};
 
 
-Char::Char(value_type codePoint) noexcept
-	: _value{codePoint}
+
+typedef struct {
+	char mask;    /* char data will be bitwise AND with this */
+	byte lead;    /* start bytes of current char in utf-8 encoded character */
+	uint32_t beg; /* beginning of codepoint range */
+	uint32_t end; /* end of codepoint range */
+	int bits_stored; /* the number of bits from the codepoint that fits in char */
+} utf_t;
+
+utf_t utf[] = {
+	/*mask        lead        beg      end       bits */
+	{0b00111111, 0b10000000, 0,       0,        6    },
+	{0b01111111, 0b00000000, 0000,    0177,     7    },
+	{0b00011111, 0b11000000, 0200,    03777,    5    },
+	{0b00001111, 0b11100000, 04000,   0177777,  4    },
+	{0b00000111, 0b11110000, 0200000, 04177777, 3    },
+};
+
+
+Char::size_type
+codepoint_len(Char::value_type cp) {
+	Char::size_type len = 0;
+	for (auto const& u : utf) {  // Count-if
+		if ((cp >= u.beg) && (cp <= u.end)) {
+			break;
+		}
+
+		++len;
+	}
+
+	if (len > 4) /* Out of bounds */
+		return -1;
+
+	return len;
+}
+
+void
+to_utf8(MutableMemoryView dest, Char::value_type cp) {
+	const int bytes = codepoint_len(cp);
+
+	int shift = utf[0].bits_stored * (bytes - 1);
+	dest[0] = (cp >> shift & utf[bytes].mask) | utf[bytes].lead;
+	shift -= utf[0].bits_stored;
+
+	for (int i = 1; i < bytes; ++i) {
+		dest[i] = (cp >> shift & utf[0].mask) | utf[0].lead;
+		shift -= utf[0].bits_stored;
+	}
+
+	return;
+}
+
+} // namespace
+
+
+
+Char::Char(value_type cp) noexcept
+	: _value{cp}
 {
 // TODO(abbyssoul): Encoding::Utf8::encode(_bytes, codePoint);
+	to_utf8(wrapMemory(_bytes), cp);
 }
 
 Char::Char(char c) {
@@ -45,13 +117,12 @@ Char::Char(char c) {
 }
 
 
-Char::Char(MemoryView bytes) {
-    // TODO(abbyssoul): Assert::notNull(bytes);
-    // TODO(abbyssoul): Assert::indexInRange(count, 0, max_bytes);
-
-    memset(_bytes, 0, sizeof(_bytes));
-	for (MemoryView::size_type i = 0; i < bytes.size(); ++i) {
-        _bytes[i] = bytes[i];
+Char::Char(MemoryView bytes)
+	: _value{0}
+{
+	auto runeBytes = bytes.slice(0, kMaxNbBytes);
+	for (MemoryView::size_type i = 0; i < runeBytes.size(); ++i) {
+		_bytes[i] = runeBytes[i];
     }
 }
 
@@ -63,59 +134,64 @@ Char& Char::swap(Char& rhs) noexcept {
 }
 
 
-Char::size_type Char::getBytesCount() const noexcept {
-    size_type len = 0;
+MemoryView Char::bytes() const noexcept {
+//	size_type len = 0;
+//	while (len < kMaxNbBytes && _bytes[len]) {
+//		++len;
+//	}
 
-    while (len < max_bytes && _bytes[len]) {
-        ++len;
-    }
-
-    return len;
+	return wrapMemory(_bytes, kRuneLengths[_bytes[0] >> 3]);
 }
 
 
-const char* Char::c_str() const noexcept {
-    return reinterpret_cast<const char *>(&(_bytes[0]));
+Char::value_type
+Char::codePoint() const noexcept {
+	auto const len = kRuneLengths[_bytes[0] >> 3];
+
+	value_type result;
+	result  = static_cast<value_type>(_bytes[0] & kMasks[len]) << 18;
+	result |= static_cast<value_type>(_bytes[1] & 0x3f) << 12;
+	result |= static_cast<value_type>(_bytes[2] & 0x3f) <<  6;
+	result |= static_cast<value_type>(_bytes[3] & 0x3f) <<  0;
+	result >>= kShiftc[len];
+
+	return result;
 }
 
-
-MemoryView Char::getBytes() const {
-    return wrapMemory(_bytes, getBytesCount());
-}
 
 
 bool Char::isDigit() const noexcept {
-    return isdigit(_value);
+	return std::isdigit(_value);
 }
 
 
 bool Char::isXDigit() const noexcept {
-    return isxdigit(_value);
+	return std::isxdigit(_value);
 }
 
 
 bool Char::isLetter() const noexcept {
-    return isalpha(_value);
+	return std::isalpha(_value);
 }
 
 
 bool Char::isLetterOrDigit() const noexcept {
-    return isalnum(_value);
+	return std::isalnum(_value);
 }
 
 
 bool Char::isUpperCase() const noexcept {
-    return isupper(_value);
+	return std::isupper(_value);
 }
 
 
 bool Char::isLowerCase() const noexcept {
-    return islower(_value);
+	return std::islower(_value);
 }
 
 
 bool Char::isWhitespace() const noexcept {
-    return isspace(_value);
+	return std::isspace(_value);
 }
 
 
@@ -135,22 +211,22 @@ bool Char::isNewLine() const noexcept {
 
 
 bool Char::isCntrl() const noexcept {
-    return iscntrl(_value);
+	return std::iscntrl(_value);
 }
 
 
 bool Char::isGraphical() const noexcept {
-    return isgraph(_value);
+	return std::isgraph(_value);
 }
 
 
 bool Char::isPrintable() const noexcept {
-    return isprint(_value);
+	return std::isprint(_value);
 }
 
 
 bool Char::isPunctuation() const noexcept {
-    return ispunct(_value);
+	return std::ispunct(_value);
 }
 
 

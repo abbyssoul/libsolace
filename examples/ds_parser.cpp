@@ -40,7 +40,7 @@ int usage(const char* progname) {
 
 
 void parseAndPrint(const char* arg) {
-	auto parseResult = tryParseDailString(arg);
+	auto parseResult = tryParseDialString(arg);
 	if (!parseResult) {
 		std::cerr << "Failed to parse \"" << arg << "\": " << parseResult.getError() << '\n';
 		return;

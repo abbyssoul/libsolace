@@ -15,10 +15,11 @@ set(SOURCE_FILES
         memoryManager.cpp
         byteReader.cpp
         byteWriter.cpp
+        byteBuffer.cpp
 
         array.cpp
         base16.cpp
-#        base32.cpp
+        base32.cpp
         base64.cpp
         string.cpp
         stringBuilder.cpp

@@ -25,7 +25,7 @@
 using namespace Solace;
 
 
-TEST(TestBase16, testEncodedSize) {
+TEST(TestBase16, encodedSize) {
 	EXPECT_EQ(0U, Base16Encoder::encodedSize(0));
 	EXPECT_EQ(2U, Base16Encoder::encodedSize(1));
 	EXPECT_EQ(4U, Base16Encoder::encodedSize(2));
@@ -35,190 +35,302 @@ TEST(TestBase16, testEncodedSize) {
 	EXPECT_EQ(12U, Base16Encoder::encodedSize(6));
 }
 
-TEST(TestBase16, testDecodedSize) {
-	EXPECT_EQ(0U, Base16Decoder::encodedSize(0));
-	EXPECT_EQ(0U, Base16Decoder::encodedSize(1));
-	EXPECT_EQ(1U, Base16Decoder::encodedSize(2));
-	EXPECT_EQ(1U, Base16Decoder::encodedSize(3));
-	EXPECT_EQ(2U, Base16Decoder::encodedSize(4));
-	EXPECT_EQ(2U, Base16Decoder::encodedSize(5));
-	EXPECT_EQ(3U, Base16Decoder::encodedSize(6));
+TEST(TestBase16, decodedSize) {
+	EXPECT_EQ(0U, Base16Decoder::decodedSize(0));
+	EXPECT_EQ(0U, Base16Decoder::decodedSize(1));
+	EXPECT_EQ(1U, Base16Decoder::decodedSize(2));
+	EXPECT_EQ(1U, Base16Decoder::decodedSize(3));
+	EXPECT_EQ(2U, Base16Decoder::decodedSize(4));
+	EXPECT_EQ(2U, Base16Decoder::decodedSize(5));
+	EXPECT_EQ(3U, Base16Decoder::decodedSize(6));
 }
 
-TEST(TestBase16, testBasicEncoding) {
-    byte buffer[80];
-    ByteWriter dest(wrapMemory(buffer));
-    Base16Encoder encoder(dest);
+TEST(TestBase16, encoderWrite) {
+	auto buffer = ByteBuffer<80>{};
+	auto const plainText = StringLiteral{"foobar"}.view();
 
-    const char* srcMem = "foobar";
+	{  // BASE16("") = ""
+		auto writer = ByteWriter{buffer};
+		EXPECT_TRUE(Base16Encoder{writer}.write(plainText.slice(0, 0)));
+		EXPECT_TRUE(writer.viewWritten().empty());
+	}
 
-    // BASE16("") = ""
-    encoder.encode(wrapMemory(srcMem, 0));
-    EXPECT_TRUE(dest.viewWritten().empty());
+    {  // BASE16("f") = "66"
+		auto writer = ByteWriter{buffer};
+		EXPECT_TRUE(Base16Encoder{writer}.write(plainText.slice(0, 1)));
+		EXPECT_EQ(wrapMemory("66", 2), writer.viewWritten());
+	}
 
-    // BASE16("f") = "66"
-    dest.rewind();
-    encoder.encode(wrapMemory(srcMem, 1));
-    EXPECT_EQ(wrapMemory("66", 2), dest.viewWritten());
+    {  // BASE16("fo") = "666F"
+		auto writer = ByteWriter{buffer};
+		EXPECT_TRUE(Base16Encoder{writer}.write(plainText.slice(0, 2)));
+    	EXPECT_EQ(wrapMemory("666f", 4), writer.viewWritten());
+	}
 
-    // BASE16("fo") = "666F"
-    dest.rewind();
-    encoder.encode(wrapMemory(srcMem, 2));
-    EXPECT_EQ(wrapMemory("666f", 4), dest.viewWritten());
+    {  // BASE16("foo") = "666F6F"
+		auto writer = ByteWriter{buffer};
+		EXPECT_TRUE(Base16Encoder{writer}.write(plainText.slice(0, 3)));
+    	EXPECT_EQ(wrapMemory("666f6f", 6), writer.viewWritten());
+	}
 
-    // BASE16("foo") = "666F6F"
-    dest.rewind();
-    encoder.encode(wrapMemory(srcMem, 3));
-    EXPECT_EQ(wrapMemory("666f6f", 6), dest.viewWritten());
+    {  // BASE16("foob") = "666F6F62"
+		auto writer = ByteWriter{buffer};
+		EXPECT_TRUE(Base16Encoder{writer}.write(plainText.slice(0, 4)));
+    	EXPECT_EQ(wrapMemory("666f6f62", 8), writer.viewWritten());
+	}
 
-    // BASE16("foob") = "666F6F62"
-    dest.rewind();
-    encoder.encode(wrapMemory(srcMem, 4));
-    EXPECT_EQ(wrapMemory("666f6f62", 8), dest.viewWritten());
+    {  // BASE16("fooba") = "666F6F6261"
+		auto writer = ByteWriter{buffer};
+		EXPECT_TRUE(Base16Encoder{writer}.write(plainText.slice(0, 5)));
+    	EXPECT_EQ(wrapMemory("666f6f6261", 10), writer.viewWritten());
+	}
 
-    // BASE16("fooba") = "666F6F6261"
-    dest.rewind();
-    encoder.encode(wrapMemory(srcMem, 5));
-    EXPECT_EQ(wrapMemory("666f6f6261", 10), dest.viewWritten());
-
-    // BASE16("foobar") = "666F6F626172"
-    dest.rewind();
-    encoder.encode(wrapMemory(srcMem, 6));
-    EXPECT_EQ(wrapMemory("666f6f626172", 12), dest.viewWritten());
+    {  // BASE16("foobar") = "666F6F626172"
+		auto writer = ByteWriter{buffer};
+		EXPECT_TRUE(Base16Encoder{writer}.write(plainText.slice(0, 6)));
+    	EXPECT_EQ(wrapMemory("666f6f626172", 12), writer.viewWritten());
+	}
 
 
-    dest.rewind();
-    encoder.encode(wrapMemory("This is test message we want to encode", 38));
-    EXPECT_EQ(wrapMemory("546869732069732074657374206d6573736167652077652077616e7420746f20656e636f6465",
-                                    76),
-                            dest.viewWritten());
+	{
+		auto writer = ByteWriter{buffer};
+		EXPECT_TRUE(Base16Encoder{writer}.write(wrapMemory("This is test message we want to encode", 38)));
+		EXPECT_EQ(wrapMemory("546869732069732074657374206d6573736167652077652077616e7420746f20656e636f6465", 76),
+				  writer.viewWritten());
+	}
 }
 
-TEST(TestBase16, testBasicEncodingIterator) {
-    auto encodedText = "546869732069732074657374206d6573736167652077652077616e7420746f20656e636f6465";
-    auto message = wrapMemory("This is test message we want to encode", 38);
 
-    int j = 0;
-    for (auto i = base16Encode_begin(message),
-            end = base16Encode_end(message); i != end; ++i) {
+TEST(TestBase16, encodingView) {
+	auto const plainText = StringLiteral{"This is test message we want to encode"};
+	auto const cipherText = StringLiteral{"546869732069732074657374206d6573736167652077652077616e7420746f20656e636f6465"};
 
-        EXPECT_EQ(StringView(encodedText + j, 2), *i);
-        j += 2;
-    }
+	uint j = 0;
+	for (auto i : base16Encode(plainText.view())) {
+		EXPECT_EQ(cipherText.substring(j, j+2).view(), i.data());
+		j += 2;
+	}
+
+	EXPECT_EQ(cipherText.size(), j);
 }
 
-TEST(TestBase16, testBasicDecoding) {
-    byte buffer[80];
-    ByteWriter dest(wrapMemory(buffer));
 
-    Base16Decoder decoder(dest);
+TEST(TestBase16, decoderWrite) {
+	auto buffer = ByteBuffer<80>{};
 
-    // BASE16("") = ""
-    decoder.encode(wrapMemory("", 0));
-    EXPECT_TRUE(dest.viewWritten().empty());
+    {  // BASE16("") = ""
+		auto writer = ByteWriter{buffer};
+		EXPECT_TRUE(Base16Decoder{writer}.write(wrapMemory("", 0)));
+		EXPECT_TRUE(writer.viewWritten().empty());
+	}
 
-    // BASE16("f") = "66"
-    dest.rewind();
-    decoder.encode(wrapMemory("66", 2));
-    EXPECT_EQ(wrapMemory("f", 1), dest.viewWritten());
+    {  // BASE16("f") = "66"
+		auto writer = ByteWriter{buffer};
+		EXPECT_TRUE(Base16Decoder{writer}.write(wrapMemory("66", 2)));
+		EXPECT_EQ(wrapMemory("f", 1), writer.viewWritten());
+	}
 
-    // BASE16("fo") = "666F"
-    dest.rewind();
-    decoder.encode(wrapMemory("666F", 4));
-    EXPECT_EQ(wrapMemory("fo", 2), dest.viewWritten());
+    {  // BASE16("fo") = "666F"
+		auto writer = ByteWriter{buffer};
+		EXPECT_TRUE(Base16Decoder{writer}.write(wrapMemory("666F", 4)));
+    	EXPECT_EQ(wrapMemory("fo", 2), writer.viewWritten());
+	}
 
-    // BASE16("foo") = "666F6F"
-    dest.rewind();
-    decoder.encode(wrapMemory("666F6F", 6));
-    EXPECT_EQ(wrapMemory("foo", 3), dest.viewWritten());
+    {  // BASE16("foo") = "666F6F"
+		auto writer = ByteWriter{buffer};
+		EXPECT_TRUE(Base16Decoder{writer}.write(wrapMemory("666F6F", 6)));
+    	EXPECT_EQ(wrapMemory("foo", 3), writer.viewWritten());
+	}
 
-    // BASE16("foob") = "666F6F62"
-    dest.rewind();
-    decoder.encode(wrapMemory("666F6F62", 8));
-    EXPECT_EQ(wrapMemory("foob", 4), dest.viewWritten());
+    {  // BASE16("foob") = "666F6F62"
+		auto writer = ByteWriter{buffer};
+		EXPECT_TRUE(Base16Decoder{writer}.write(wrapMemory("666F6F62", 8)));
+		EXPECT_EQ(wrapMemory("foob", 4), writer.viewWritten());
+	}
 
-    // BASE16("fooba") = "666F6F6261"
-    dest.rewind();
-    decoder.encode(wrapMemory("666F6F6261", 10));
-    EXPECT_EQ(wrapMemory("fooba", 5), dest.viewWritten());
+    {  // BASE16("fooba") = "666F6F6261"
+		auto writer = ByteWriter{buffer};
+		EXPECT_TRUE(Base16Decoder{writer}.write(wrapMemory("666F6F6261", 10)));
+		EXPECT_EQ(wrapMemory("fooba", 5), writer.viewWritten());
+	}
 
-    // BASE16("foobar") = "666F6F626172"
-    dest.rewind();
-    decoder.encode(wrapMemory("666F6F626172", 12));
-    EXPECT_EQ(wrapMemory("foobar", 6), dest.viewWritten());
+    {  // BASE16("foobar") = "666F6F626172"
+		auto writer = ByteWriter{buffer};
+		EXPECT_TRUE(Base16Decoder{writer}.write(wrapMemory("666F6F626172", 12)));
+		EXPECT_EQ(wrapMemory("foobar", 6), writer.viewWritten());
+	}
 
-    dest.rewind();
-    decoder.encode(wrapMemory("546869732069732074657374206D6573736167652077652077616E7420746F20656E636F6465", 76));
-    EXPECT_EQ(wrapMemory("This is test message we want to encode", 38),
-                            dest.viewWritten());
-
+	{
+		auto plainText = wrapMemory("546869732069732074657374206D6573736167652077652077616E7420746F20656E636F6465", 76);
+		auto writer = ByteWriter{buffer};
+		EXPECT_TRUE(Base16Decoder{writer}.write(plainText));
+		EXPECT_EQ(wrapMemory("This is test message we want to encode", 38),
+				  writer.viewWritten());
+	}
 }
 
-TEST(TestBase16, testDecodingIterator) {
 
-    auto encodedText = wrapMemory("546869732069732074657374206d6573736167652077652077616e7420746f20656e636f6465");
-    auto message = wrapMemory("This is test message we want to encode", 38);
+TEST(TestBase16, decodingOddNumberOfBytes) {
+	auto buffer = ByteBuffer<80>{};
 
-    uint j = 0;
-    for (auto i = base16Decode_begin(encodedText),
-            end = base16Decode_end(encodedText); i != end; ++i, ++j) {
+	{  // BASE16("f") = "66"
+		auto writer = ByteWriter{buffer};
+		auto decoder = Base16Decoder{writer};
 
-        EXPECT_EQ(message[j], *i);
-    }
+		EXPECT_TRUE(decoder.write(wrapMemory("6", 1)).isError());
+		EXPECT_EQ(0U, writer.viewWritten().size());
+	}
+
+	{  // BASE16("fo") = "666F"
+		auto writer = ByteWriter{buffer};
+		auto decoder = Base16Decoder{writer};
+
+		EXPECT_TRUE(decoder.write(wrapMemory("66F", 3)).isError());
+		EXPECT_EQ(0U, writer.viewWritten().size());
+	}
 }
 
-TEST(TestBase16, testDecodingIterator_InvalidInputLenght) {
+TEST(TestBase16, decodingPartialMessage) {
+	auto buffer = ByteBuffer<80>{};
+
+	auto writer = ByteWriter{buffer};
+	auto decoder = Base16Decoder{writer};
+
+	// BASE16("fo") = "666F"
+	EXPECT_TRUE(decoder.write(wrapMemory("66F", 4)).isError());
+	EXPECT_EQ(wrapMemory("f", 1), writer.viewWritten());
+}
+
+
+TEST(TestBase16, decodingView) {
+	auto plainText = StringLiteral{"546869732069732074657374206d6573736167652077652077616e7420746f20656e636f6465"};
+	auto cipherText = wrapMemory("This is test message we want to encode", 38);
+
+	uint j = 0;
+	for (auto const i : base16Decode(plainText.view())) {
+		auto frame = i.data();
+		ASSERT_EQ(1U, frame.size());
+		EXPECT_EQ(cipherText[j], frame[0]);
+		j += 1;
+	}
+
+	EXPECT_EQ(cipherText.size(), j);
+}
+
+
+TEST(TestBase16, decodingViewOddNumber) {
+	auto plainText = StringView{"54686"};
+
+	uint j = 0;
+	for (auto const i : base16Decode(plainText.view())) {
+		(void)i;
+		j += 1;
+	}
+
+	EXPECT_EQ(3U, j);
+}
+
+
+TEST(TestBase16, test_tryDecoding_InvalidInputLenght) {
     {
-        auto const encodedText1 = wrapMemory("F");
-		EXPECT_EQ(base16Decode_end(encodedText1), base16Decode_begin(encodedText1));
-    }
+		auto const encodedText = wrapMemory("F", 1);
+		auto maybeDecodingIterator = tryBase16Decode(encodedText);
+		EXPECT_TRUE(maybeDecodingIterator.isError());
+	}
 
     {
-        auto const encodedText2 = wrapMemory("F65");
-        auto i = base16Decode_begin(encodedText2);
-		EXPECT_NE(i, base16Decode_end(encodedText2));
-        EXPECT_EQ(246, *i);
-        EXPECT_EQ(base16Decode_end(encodedText2), ++i);
-    }
+		auto const encodedText = wrapMemory("F65", 3);
+		auto maybeDecodingIterator = tryBase16Decode(encodedText);
+		EXPECT_TRUE(maybeDecodingIterator.isError());
+	}
 }
 
 TEST(TestBase16, testDecodingIterator_InvalidData) {
-    {
-        auto const encodedText = wrapMemory("pX");
-		EXPECT_EQ(base16Decode_end(encodedText), base16Decode_begin(encodedText));
-    }
+	{
+		auto const encodedText = wrapMemory("pX", 2);
+		auto encodingHelper = base16Decode(encodedText);
+		auto i = encodingHelper.begin();
 
-    {
-        auto const encodedText = wrapMemory("F6k");
-        auto i = base16Decode_begin(encodedText);
-		EXPECT_NE(i, base16Decode_end(encodedText));
-        EXPECT_EQ(246, *i);
-		EXPECT_EQ(base16Decode_end(encodedText), ++i);
-    }
+		EXPECT_NE(encodingHelper.end(), i);
+		auto frame = *i;
+		EXPECT_EQ(0U, frame.size());
+	}
+
+	{
+		auto const encodedText = wrapMemory("0AX1", 4);
+		auto encodingHelper = base16Decode(encodedText);
+		auto i = encodingHelper.begin();
+
+		EXPECT_NE(encodingHelper.end(), i);
+
+		{
+			auto frame = *i;
+			EXPECT_EQ(1U, frame.size());
+			EXPECT_EQ(10U, frame[0]);
+		}
+
+		{
+			++i;
+			auto frame = *i;
+			EXPECT_EQ(0U, frame.size());
+		}
+	}
 }
 
 
 TEST(TestBase16, decodingInvalidInputThrows) {
     byte buffer[30];
-    ByteWriter dest(wrapMemory(buffer));
-    Base16Decoder v(dest);
+    auto writer = ByteWriter{wrapMemory(buffer)};
+    auto encoder = Base16Decoder{writer};
 
-    EXPECT_TRUE(v.encode(wrapMemory("some! Not base16 (c)", 18)).isError());
+	EXPECT_TRUE(encoder.write(wrapMemory("some! Not base16 (c)", 18)).isError());
 }
 
 TEST(TestBase16, decodingInputOfUnEvenSizeThrows) {
     byte buffer[30];
-    ByteWriter dest(wrapMemory(buffer));
-    Base16Decoder v(dest);
+    auto dest = ByteWriter{wrapMemory(buffer)};
+    auto encoder = Base16Decoder{dest};
 
-    EXPECT_TRUE(v.encode(wrapMemory("666F6F626172", 11)).isError());
-    EXPECT_TRUE(v.encode(wrapMemory("666F6F626172", 9)).isError());
+	EXPECT_TRUE(encoder.write(wrapMemory("666F6F626172", 11)).isError());
+	EXPECT_TRUE(encoder.write(wrapMemory("666F6F626172", 9)).isError());
+}
+
+TEST(TestBase16, decodingNonAsciiCharactersErrors) {
+	byte const encoded[] = {0x66, 0xFF, 0x80, 0x36};
+	auto buffer = ByteBuffer<4>{};
+	auto writer = ByteWriter{buffer};
+
+	EXPECT_TRUE(Base16Decoder{writer}.write(wrapMemory(encoded)).isError());
+}
+
+TEST(TestBase16, decodeByte) {
+	EXPECT_EQ(0x00, *base16DecodeByte('0', '0'));
+	EXPECT_EQ(0xAB, *base16DecodeByte('a', 'B'));
+	EXPECT_EQ(0xFF, *base16DecodeByte('F', 'f'));
+	EXPECT_TRUE(base16DecodeByte('g', '0').isError());
+	EXPECT_TRUE(base16DecodeByte('0', 0xFF).isError());
+}
+
+TEST(TestBase16, roundTripAllByteValues) {
+	byte data[256];
+	for (int i = 0; i < 256; ++i) {
+		data[i] = static_cast<byte>(i);
+	}
+
+	auto encoded = ByteBuffer<512>{};
+	auto encodedWriter = ByteWriter{encoded};
+	ASSERT_TRUE(Base16Encoder{encodedWriter}.write(wrapMemory(data)));
+
+	auto decoded = ByteBuffer<256>{};
+	auto decodedWriter = ByteWriter{decoded};
+	ASSERT_TRUE(Base16Decoder{decodedWriter}.write(encoded.data()));
+	EXPECT_EQ(wrapMemory(data), decoded.data());
 }
 
 TEST(TestBase16, decodingIntoSmallerBufferErrors) {
     byte buffer[3];
-    ByteWriter dest(wrapMemory(buffer));
-    Base16Decoder v(dest);
+    auto writer = ByteWriter{wrapMemory(buffer)};
+    auto encoder = Base16Decoder{writer};
 
-    EXPECT_TRUE(v.encode(wrapMemory("666F6F626172", 12)).isError());
+	EXPECT_TRUE(encoder.write(wrapMemory("666F6F626172", 12)).isError());
 }

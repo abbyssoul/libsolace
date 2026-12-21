@@ -24,6 +24,7 @@
 
 #include "solace/mutableMemoryView.hpp"
 #include "solace/memoryResource.hpp"
+#include "solace/byteBuffer.hpp"
 
 #include "solace/result.hpp"
 #include "solace/error.hpp"
@@ -55,6 +56,7 @@ public:
         : _position{exchange(other._position, 0)}
         , _limit{exchange(other._limit, 0)}
 		, _storage{mv(other._storage)}
+		, _target{exchange(other._target, nullptr)}
     {}
 
 	ByteWriter(MemoryResource& buffer) noexcept
@@ -66,6 +68,21 @@ public:
         : _limit{buffer.size()}
 		, _storage{mv(buffer)}
     {}
+
+	/**
+	 * Construct a writer that fills a byte buffer from its start.
+	 * The previous content of the buffer is discarded: its size is reset to 0. As data is written,
+	 * the size of the buffer grows to the furthest position the writer has reached, so buffer.data()
+	 * is the data written. The writer does not take ownership: the buffer must outlive the writer.
+	 * @param buffer Buffer to write into.
+	 */
+	template<size_t N>
+	ByteWriter(ByteBuffer<N>& buffer) noexcept
+		: ByteWriter{buffer.storage()}
+	{
+		_target = &buffer;
+		_target->_size = 0;
+	}
 
     /**
      * Construct the byte buffer from the memory view object
@@ -83,6 +100,7 @@ public:
         swap(_position, rhs._position);
         swap(_limit, rhs._limit);
         swap(_storage, rhs._storage);
+        swap(_target, rhs._target);
 
         return *this;
     }
@@ -93,20 +111,21 @@ public:
 
 
 	/**
-	 * Move taget buffer/resource out of the writer
+	 * Move target buffer/resource out of the writer
 	 * Note that writer will not be useful after this call
 	 * @return Moved underlying memory resource
 	 */
-	MemoryResource moveResource() {
+	MemoryResource moveResource() noexcept {
 		_position = 0;
 		_limit = 0;
+		_target = nullptr;
 
 		return mv(_storage);
 	}
 
     /**
      * Leave the limit unchanged and sets the position to zero.
-     * It alwats works.
+     * It always works.
      * @return A reference to this for fluency.
      */
     constexpr ByteWriter& rewind() noexcept {
@@ -133,7 +152,7 @@ public:
 
 	/** Set limit to the number of bytes that can be written to the buffer.
 	 *
-	 * @param newLimit Maximum number of bypes that can be written.
+	 * @param newLimit Maximum number of bytes that can be written.
      * @note Buffer limit is always less of equal to buffer's capacity.
 	 * @return Result void if Ok, error otherwise.
      */
@@ -162,7 +181,7 @@ public:
      * Set current position to the given one.
      *
      * @return Reference to this buffer for fluent interface.
-     * @note It is illigal to set position beyond the limit(), and exception will be raised in that case.
+     * @note It is illegal to set position beyond the limit(), and exception will be raised in that case.
      */
     Result<void, Error> position(size_type newPosition) noexcept;
 
@@ -170,7 +189,7 @@ public:
      * Increment current position by the given amount.
      * @param increment Amount to advance current position by.
      * @return Reference to this buffer for fluent interface.
-     * @note It is illigal to advance position beyond the limit(), and exception will be raised in that case.
+     * @note It is illegal to advance position beyond the limit(), and exception will be raised in that case.
      */
     Result<void, Error> advance(size_type increment) noexcept;
 
@@ -233,6 +252,11 @@ public:
         return write(data.dataAddress(), data.size());
     }
 
+	template<size_t N>
+	auto write(ByteBuffer<N> const& data) noexcept {
+		return write(data.data());
+	}
+
 
     // Endianess aware write methods
     Result<void, Error> writeLE(int8 value)  noexcept { return write(&value, sizeof(value)); }
@@ -259,10 +283,22 @@ protected:
 
 private:
 
-    size_type           _position{};
-    size_type           _limit{};
+	/// Grow the size of the target buffer, if any, to the current position.
+	void extendTargetSize() noexcept {
+		if (_target && _target->_size < _position) {
+			_target->_size = _position;
+		}
+	}
 
-    MemoryResource        _storage;
+private:
+
+	size_type			_position{};
+	size_type			_limit{};
+
+	MemoryResource		_storage;
+
+	/// Non-owning: the byte buffer being written into, whose size tracks the data written. Null if none.
+	ByteBufferBase*		_target{nullptr};
 };
 
 

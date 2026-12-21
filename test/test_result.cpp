@@ -550,7 +550,7 @@ TEST_F(TestResult, testThenComposition) {
     Result<std::function<int()>, SimpleType> finalResult = initialResult
             .then([](int x)     { return Ok<float32>(x / 10); })
             .then([](float32 x) { return Ok<int>( floor(x) + 30); })
-            .then([](int x)     { return Ok<std::function<int()>>([x]() { return (1 + x); }); });
+            .then([](int x)     { return Ok<std::function<int()>>([x]() noexcept { return (1 + x); }); });
 
     EXPECT_TRUE(finalResult.isOk());
     EXPECT_EQ(42, finalResult.unwrap()());
@@ -573,7 +573,7 @@ TEST_F(TestResult, testThenComposition_cv) {
     Result<std::function<int()>, SimpleType> finalResult = initialResult
             .then([](int x)     { return Ok<float32>(x / 10); })
             .then([](float32 x) { return Ok<int>(floor(x) + 30); })
-			.then([](int x)     { return Ok<std::function<int()>>([x]() { return (1 + x); }); });
+			.then([](int x)     { return Ok<std::function<int()>>([x]() noexcept { return (1 + x); }); });
 
     EXPECT_TRUE(finalResult.isOk());
     EXPECT_EQ(42, finalResult.unwrap()());

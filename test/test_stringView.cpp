@@ -77,8 +77,8 @@ TEST(TestStringView, testAssignmentFromCstring) {
 
 
 /**
-    * @see StringView::operator=
-    */
+* @see StringView::operator=
+*/
 TEST(TestStringView, testAssignment) {
     StringView value("world");
     StringView other("Completely different value");
@@ -132,10 +132,11 @@ TEST(TestStringView, testCompareTo) {
 }
 
 /**
-    * @see StringView::length
-    */
+* @see StringView::length
+*/
 TEST(TestStringView, testLength) {
     // FIXME: Add utf8 example
+//	EXPECT_EQ(6, StringLiteral{"привет"}.length());
 
 	EXPECT_EQ(0U, StringView().length());
 	EXPECT_EQ(0U, StringView("").length());
@@ -144,8 +145,8 @@ TEST(TestStringView, testLength) {
 
 
 /**
-    * @see StringView::startsWith
-    */
+* @see StringView::startsWith
+*/
 TEST(TestStringView, testStartsWith) {
     EXPECT_TRUE(StringView{}.startsWith('\0'));
     EXPECT_FALSE(StringView{}.startsWith('t'));
@@ -162,8 +163,8 @@ TEST(TestStringView, testStartsWith) {
 }
 
 /**
-    * @see StringView::endsWith
-    */
+* @see StringView::endsWith
+*/
 TEST(TestStringView, testEndsWith) {
     EXPECT_TRUE(StringView{}.endsWith('\0'));
     EXPECT_TRUE(StringView("Hello world!").endsWith('!'));
@@ -231,8 +232,8 @@ TEST(TestStringView, testTrim) {
 
 
 /**
-    * @see StringView::indexOf
-    */
+* @see StringView::indexOf
+*/
 TEST(TestStringView, testIndexOf) {
     const StringView src("Hello, world! $$Blarg");
 
@@ -258,8 +259,8 @@ TEST(TestStringView, testIndexOf) {
 }
 
 /**
-    * @see StringView::lastIndexOf
-    */
+* @see StringView::lastIndexOf
+*/
 TEST(TestStringView, testLastIndexOf) {
     const StringView source("Hello, World! Good bye, World - and again rld!");
     const StringView world("World");
@@ -283,8 +284,8 @@ TEST(TestStringView, testLastIndexOf) {
 }
 
 /**
-    * @see StringView::contains
-    */
+* @see StringView::contains
+*/
 TEST(TestStringView, testContains) {
     EXPECT_TRUE(StringView("Hello, world!").contains('e'));
     EXPECT_TRUE(StringView("Hello, world!").contains("world"));
@@ -293,8 +294,8 @@ TEST(TestStringView, testContains) {
 }
 
 /**
-    * @see StringView::hashCode
-    */
+* @see StringView::hashCode
+*/
 TEST(TestStringView, testHashCode) {
 	EXPECT_NE(0UL, StringView("Hello otu there").hashCode());
 
@@ -306,7 +307,7 @@ TEST(TestStringView, testSplitByChar) {
     {
         int acc = 0;
         // Splitting empty string gives you 1 item in a collection - empty string
-        StringView().split('x', [&acc](StringView ) {
+		StringView().split('x', [&acc](StringView ) noexcept {
             ++acc;
         });
         EXPECT_EQ(1, acc);
@@ -393,13 +394,13 @@ TEST(TestStringView, testSplitByStringToken) {
     {
         int acc = 0;
         // Splitting empty string gives you 1 item in a collection - empty string
-        StringView().split("tok", [&acc](StringView ) {
+		StringView().split("tok", [&acc](StringView ) noexcept {
             ++acc;
         });
         EXPECT_EQ(1, acc);
     }
 
-    {   // Narmal split
+    {  // Normal split
         std::vector<StringView> result;
 
         StringView("boo:!and:!foo").split(":!", [&result](StringView bit) {
@@ -411,7 +412,7 @@ TEST(TestStringView, testSplitByStringToken) {
         EXPECT_EQ(StringView("and"), result[1]);
         EXPECT_EQ(StringView("foo"), result[2]);
     }
-    {   // Narmal split
+    {  // Normal split
         std::vector<StringView> result;
         StringView("boo:!and:!").split(":!", [&result](StringView bit) {
             result.emplace_back(bit);
@@ -422,7 +423,7 @@ TEST(TestStringView, testSplitByStringToken) {
         EXPECT_EQ(StringView("and"), result[1]);
         EXPECT_EQ(StringView(), result[2]);
     }
-    {   // Narmal split
+    {   // Normal split
         std::vector<StringView> result;
         StringView("boo:!:!foo:!").split(":!", [&result](StringView bit) {
             result.emplace_back(bit);
@@ -434,7 +435,7 @@ TEST(TestStringView, testSplitByStringToken) {
         EXPECT_EQ(StringView("foo"), result[2]);
         EXPECT_EQ(StringView(),      result[3]);
     }
-    {   // Narmal split
+    {   // Normal split
         std::vector<StringView> result;
         StringView(":x!boofoo:x!").split(":x!", [&result](StringView bit) {
             result.emplace_back(bit);
@@ -463,10 +464,16 @@ TEST(TestStringView, splittingByEmptyToken) {
         int acc = 0;
 
         auto const src = StringView{"this is some arbiterry string"};
-        src.split("", [&acc](StringView segment) {
+		src.split("", [&acc](StringView segment) noexcept {
             acc += segment.size();
         });
 
         EXPECT_EQ(src.size(), acc);
     }
+}
+
+
+TEST(TestStringView, viewSize) {
+	EXPECT_EQ(0U, StringView{}.view().size());
+	EXPECT_EQ(5U, StringView{"hello"}.view().size());
 }

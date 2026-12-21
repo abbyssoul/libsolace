@@ -216,25 +216,23 @@ void sha1_update(Sha1::State& ctx, const byte input[], Sha1::size_type ilen) {
 }
 
 
-Sha1::Sha1() noexcept {
-    /* SHA1 initialization constants */
-    _state.state[0] = 0x67452301;
-    _state.state[1] = 0xEFCDAB89;
-    _state.state[2] = 0x98BADCFE;
-    _state.state[3] = 0x10325476;
-    _state.state[4] = 0xC3D2E1F0;
-
-    _state.total[0] = 0;
-    _state.total[1] = 0;
+Sha1::Sha1() noexcept
+	: _state{
+			{0,0},
+		  /* SHA1 initialization constants */
+			{0x67452301, 0xEFCDAB89, 0x98BADCFE, 0x10325476, 0xC3D2E1F0},
+			{0}
+		  }
+{
 }
 
 
-StringView Sha1::getAlgorithm() const {
+StringView Sha1::algorithm() const noexcept {
     return SHA_1_NAME;
 }
 
 
-Sha1::size_type Sha1::getDigestLength() const {
+Sha1::size_type Sha1::digestLength() const noexcept {
     return 160;
 }
 

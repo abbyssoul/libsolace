@@ -91,7 +91,7 @@ void atomToString(AtomValue a, char *const buffer) noexcept {
     detail::unwrap<std::uintmax_t>(static_cast<std::uintmax_t>(a), buffer);
 }
 
-
+// Note: Using Custom error type here to avoid circular dependecies, as solace::Error depends on Atom type.
 struct ParseError {};
 
 Result<AtomValue, ParseError>

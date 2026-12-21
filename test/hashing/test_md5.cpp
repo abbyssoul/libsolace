@@ -26,7 +26,7 @@ using namespace Solace;
 using namespace Solace::hashing;
 
 TEST(TestHashingMD5, testAlgorithmName) {
-    EXPECT_EQ(StringLiteral("MD5"), MD5{}.getAlgorithm());
+	EXPECT_EQ(StringLiteral("MD5"), MD5{}.algorithm());
 }
 
 TEST(TestHashingMD5, hashEmptyMessage) {
@@ -65,7 +65,7 @@ TEST(TestHashingMD5, hashABC) {
 TEST(TestHashingMD5, hashMessageDigest) {
     MD5 hash;
 
-	EXPECT_EQ(128U, hash.getDigestLength());
+	EXPECT_EQ(128U, hash.digestLength());
 
     char message[] = "message digest";
     hash.update(wrapMemory(message, sizeof(message) - 1));

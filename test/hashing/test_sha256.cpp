@@ -27,7 +27,7 @@ using namespace Solace::hashing;
 
 
 TEST(TestHashingSHA256, testAlgorithmName) {
-    EXPECT_EQ(StringLiteral("SHA256"), Sha256{}.getAlgorithm());
+	EXPECT_EQ(StringLiteral("SHA256"), Sha256{}.algorithm());
 }
 
 TEST(TestHashingSHA256, hashEmptyMessage) {
@@ -72,7 +72,7 @@ TEST(TestHashingSHA256, hashABC) {
 TEST(TestHashingSHA256, hashMessageDigest) {
     Sha256 hash;
 
-	EXPECT_EQ(256U, hash.getDigestLength());
+	EXPECT_EQ(256U, hash.digestLength());
 
     char message[] = "abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq";
     hash.update(wrapMemory(message, sizeof(message) - 1));

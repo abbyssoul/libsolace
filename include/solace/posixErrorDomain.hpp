@@ -32,14 +32,14 @@ namespace Solace {
  * Errors in this category represent 'implementation' errors,
  * not related to underlaying operating system or hardware the process is running on.
  */
-inline constexpr AtomValue kDefaultCatergory = atom("defaul");
+inline constexpr AtomValue DefaultCategory = atom("default");
 
 
 
 /** Category of system errors.
  * System error are error originating from operating system calls.
  */
-extern const AtomValue kSystemCatergory;
+extern const AtomValue SystemCategory;
 
 
 enum class BasicError : int {
@@ -194,29 +194,29 @@ enum class SystemErrors : int {
 /// Create an error object representing given system error code.
 [[nodiscard]]
 inline Error makeSystemError(int errCode) noexcept {
-    return Error{kSystemCatergory, errCode};
+    return Error{SystemCategory, errCode};
 }
 
 /// Create an error object representing given system error code with a tag.
 [[nodiscard]]
 inline Error makeSystemError(int errCode, StringLiteral tag) noexcept {
-	return Error{kSystemCatergory, errCode, mv(tag)};
+	return Error{SystemCategory, errCode, mv(tag)};
 }
 
 
 [[nodiscard]]
 inline Error makeError(BasicError errCode, StringLiteral tag) noexcept {
-    return Error{kSystemCatergory, static_cast<int>(errCode), tag};
+    return Error{SystemCategory, static_cast<int>(errCode), tag};
 }
 
 [[nodiscard]]
 inline Error makeError(GenericError errCode, StringLiteral tag) noexcept {
-    return Error{kSystemCatergory, static_cast<int>(errCode), tag};
+    return Error{SystemCategory, static_cast<int>(errCode), tag};
 }
 
 [[nodiscard]]
 inline Error makeError(SystemErrors errCode, StringLiteral tag) noexcept {
-    return Error{kSystemCatergory, static_cast<int>(errCode), tag};
+    return Error{SystemCategory, static_cast<int>(errCode), tag};
 }
 
 

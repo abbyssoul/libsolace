@@ -68,7 +68,7 @@ Env::Iterator::operator-> () const {
 
     Env::Var var;
     StringView{environ[_index]}
-        .split(StringLiteral{"="}, [&var](StringView v, StringView::size_type i, StringView::size_type) {
+		.split(StringLiteral{"="}, [&var](StringView v, StringView::size_type i, StringView::size_type) noexcept {
             if (i == 0) {
                var.name = v;
             } else if (i == 1) {

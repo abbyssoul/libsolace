@@ -1,13 +1,15 @@
 [requires]
 [options]
 
-[tool_requires]
-gtest/1.12.1
+[test_requires]
+gtest/1.15.0
 
-#cppcheck/1.84@abbyssoul/stable
+[tool_requires]
+cppcheck/2.14.2
 #valgrind/3.14.0@abbyssoul/stable
 
 [generators]
+#cmake
 CMakeDeps
 CMakeToolchain
-VirtualBuildEnv
+

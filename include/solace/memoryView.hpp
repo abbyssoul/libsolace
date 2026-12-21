@@ -42,11 +42,11 @@ bool isBigendian() noexcept;
 
 
 /* Read-only view into a fixed-length raw memory buffer.
- * A very thin abstruction on top of raw memory address -
+ * A very thin abstraction on top of raw memory address -
  * it remembers memory block address and size.
  *
  * View has a value semantic and gives a user random access to the undelying memory.
- * Howeevr ImmutableMemoryView does not allow for modification of underlaying values - it is read-only.
+ * However ImmutableMemoryView does not allow for modification of underlying values - it is read-only.
  *
  * For a mutable access please use @see MemoryView
  * For the stream semantic please @see ReadBuffer
@@ -93,7 +93,7 @@ public:
      * Construct an memory view from a data ptr and a size
      * @param data Memory address.
      * @param size The size of the memory block.
-     * @note: it is illigal to pass null data with a non 0 size.
+     * @note: it is illegal to pass null data with a non 0 size.
     */
 	MemoryView(MemoryAddress data, size_type dataSize)
         : _size{dataSize}
@@ -162,7 +162,7 @@ public:
 
 	/**
 	 * @brief Get row memory address of this view.
-	 * This is an interop method to interact with lagacy APIs that expect row memory addresses.
+	 * This is an interop method to interact with legacy APIs that expect row memory addresses.
 	 * @return Row memory address of this memory view.
 	 */
 	constexpr MemoryAddress dataAddress() const noexcept { return _dataAddress; }
@@ -180,6 +180,38 @@ public:
 		}
 
 		return begin() + offset;
+	}
+
+
+	const_iterator
+	advanceFrom(const_iterator i, size_type distance) const {
+		if (distance >= size()) {  // Sanity check: if asked to advance beyond the size of the slice, saturate to the end
+			return end();
+		}
+
+		auto const memEnd = end();
+		while (i != memEnd && distance > 0) {
+			--distance;
+			++i;
+		}
+
+		return i;
+	}
+
+
+
+	/**  Create a slice/window view of this memory segment.
+	 *
+	 * @param from [in] Offset to begin the slice from: [0, size())
+	 * @param to [in] The index to slice up until: [from, size())
+	 *
+	 * @return The slice of the memory segment, which may be empty.
+	 */
+	MemoryView slice(size_type from, size_type to) const noexcept;
+
+	template<typename T>
+	MemoryView sliceFor(size_type offset, size_type count = 1) const noexcept {
+		return slice(offset * sizeof(T), (offset + count) * sizeof(T));
 	}
 
 
@@ -207,20 +239,6 @@ public:
      */
 	Result<Lock, class Error> lock();
 
-
-    /**  Create a slice/window view of this memory segment.
-     *
-     * @param from [in] Offset to begin the slice from: [0, size())
-     * @param to [in] The index to slise up until: [from, size())
-     *
-     * @return The slice of the memory segment, which may be empty.
-     */
-    MemoryView slice(size_type from, size_type to) const noexcept;
-
-    template<typename T>
-    MemoryView sliceFor(size_type offset, size_type count = 1) const noexcept {
-        return slice(offset * sizeof(T), (offset + count) * sizeof(T));
-    }
 
 private:
 
@@ -259,7 +277,7 @@ private:
  *
  * @param data Pointer the memory to wrap
  * @param size Size in bytes of the allocated memory segment
- * @param freeFunc A funcion to call when the wrapper object is destroyed.
+ * @param freeFunc A function to call when the wrapper object is destroyed.
  * This can be used to free the memory pointed by the data pointed as the MemoryView does not assume the ownership.
  *
  * @return MemoryView object wrapping the memory address given
@@ -293,6 +311,17 @@ inline
 bool operator!= (MemoryView const& lhs, MemoryView const& rhs) noexcept {
     return !lhs.equals(rhs);
 }
+
+
+//MemoryView::const_iterator
+//safeAdvance(MemoryView::const_iterator i, MemoryView::const_iterator end, MemoryView::size_type distance) {
+//	while (i != end && distance > 0) {
+//		--distance;
+//		++i;
+//	}
+
+//	return i;
+//}
 
 
 }  // End of namespace Solace

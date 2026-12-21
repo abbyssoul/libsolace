@@ -30,27 +30,26 @@ namespace Solace { namespace hashing {
 /**
  * This is an interface for message digest algorithms.
  * Message digests are secure one-way hash functions that take arbitrary-sized data and output a fixed-length value.
- * Some implementation of MessagDigest are MD5 hash and SHA-2.
+ * Some implementation of MessageDigest are MD5 hash and SHA-2.
  */
-class HashingAlgorithm {
-public:
-    using size_type = MemoryView::size_type;
+struct HashingAlgorithm {
 
-public:
+	/// Size type - size used for memory indexing
+	using size_type = MemoryView::size_type;
 
     virtual ~HashingAlgorithm() = default;
 
     /**
      * Get a string name of the hashing algorithm.
-     * @return A string name of the hashing algorithm.
+	 * @return The string name of the hashing algorithm.
      */
-    virtual StringView getAlgorithm() const = 0;
+	virtual StringView algorithm() const noexcept = 0;
 
     /**
-     * Get a length of the digest in bytes.
+	 * Get a length of the digest in bits.
      * @return Length of the digest produced by this algorithm.
      */
-    virtual size_type getDigestLength() const = 0;
+	virtual size_type digestLength() const noexcept = 0;
 
     /**
      * Update the digest with the given input.
@@ -72,7 +71,7 @@ public:
         return *this;
     }
 
-    /*
+	/**
      * Completes the hash computation by performing final operations such as padding.
      * @return An array of bytes representing message digest.
      */

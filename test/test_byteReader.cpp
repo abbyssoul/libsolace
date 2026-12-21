@@ -37,7 +37,7 @@ TEST(TestReadBuffer, defaultConstructedBufferIsEmpty) {
 
 
 TEST(TestReadBuffer, constructFromImmutableMemory) {
-    const byte bytes[] = {'a', 'b', 'c', 0, 'd', 'f', 'g'};
+    byte const bytes[] = {'a', 'b', 'c', 0, 'd', 'f', 'g'};
     constexpr size_type testSize = sizeof (bytes);
 
     ByteReader buffer(wrapMemory(bytes));
@@ -122,6 +122,31 @@ TEST(TestReadBuffer, testByteRead) {
         EXPECT_EQ(bytes[i], readBytes[i]);
     }
 }
+
+
+TEST(TestReadBuffer, read0BytesIsAlwaysOk) {
+	const byte srcBytes[] = {'a', 'b', 'c', 0, 'd', 'f', 'g'};
+	auto reader = ByteReader{wrapMemory(srcBytes)};
+
+	byte readBuffer[1] = { 148 };
+	EXPECT_TRUE(reader.read(wrapMemory(readBuffer, 0)).isOk());
+
+	EXPECT_EQ(0U, reader.position());
+	EXPECT_EQ(148, readBuffer[0]);
+}
+
+
+TEST(TestReadBuffer, read0BytesFromEmptyBufferIsOk) {
+	const byte srcBytes[] = {'a', 'b', 'c', 0, 'd', 'f', 'g'};
+	ByteReader reader{wrapMemory(srcBytes, 0)};
+
+	byte readBuffer[1] = { 148 };
+	EXPECT_TRUE(reader.read(wrapMemory(readBuffer, 0)).isOk());
+
+	EXPECT_EQ(0U, reader.position());
+	EXPECT_EQ(148, readBuffer[0]);
+}
+
 
 TEST(TestReadBuffer, testReadIntoBuffer) {
     byte const srcBytes[] = {'a', 'b', 'c', 0, 'd', 'f', 'g'};
@@ -237,4 +262,54 @@ TEST(TestReadBuffer, readLittleEndian) {
         EXPECT_TRUE(ByteReader(wrapMemory(bytes)).readLE(result).isOk());
         EXPECT_EQ(expected64, result);
     }
+}
+
+
+TEST(TestReadBuffer, fromByteBufferReadsOnlyItsData) {
+	auto source = ByteBuffer<16>{};
+	source.write({1, 2, 3});
+
+	auto reader = ByteReader{source};
+	EXPECT_EQ(3U, reader.limit());
+	EXPECT_EQ(3U, reader.remaining());
+	EXPECT_EQ(0U, reader.position());
+
+	byte dest[4];
+	EXPECT_TRUE(reader.read(wrapMemory(dest)).isError());
+	EXPECT_TRUE(reader.read(wrapMemory(dest).slice(0, 3)).isOk());
+	EXPECT_EQ(1, dest[0]);
+	EXPECT_EQ(3, dest[2]);
+	EXPECT_FALSE(reader.hasRemaining());
+}
+
+
+TEST(TestReadBuffer, readIntoByteBuffer) {
+	byte const src[] = {1, 2, 3, 4, 5, 6, 7};
+	auto reader = ByteReader{wrapMemory(src)};
+	auto chunk = ByteBuffer<3>{};
+
+	auto result = reader.read(chunk);
+	ASSERT_TRUE(result.isOk());
+	EXPECT_EQ(3U, *result);
+	EXPECT_EQ(3U, chunk.size());
+	EXPECT_EQ(1, chunk[0]);
+	EXPECT_EQ(3, chunk[2]);
+
+	result = reader.read(chunk);
+	ASSERT_TRUE(result.isOk());
+	EXPECT_EQ(3U, *result);
+	EXPECT_EQ(4, chunk[0]);
+
+	// Last read is partial
+	result = reader.read(chunk);
+	ASSERT_TRUE(result.isOk());
+	EXPECT_EQ(1U, *result);
+	EXPECT_EQ(1U, chunk.size());
+	EXPECT_EQ(7, chunk[0]);
+
+	// Nothing left to read
+	result = reader.read(chunk);
+	ASSERT_TRUE(result.isOk());
+	EXPECT_EQ(0U, *result);
+	EXPECT_TRUE(chunk.empty());
 }

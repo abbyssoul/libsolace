@@ -25,13 +25,13 @@
 using namespace Solace;
 
 TEST(TestDialString, parsingEmptyStringIsNotOk) {
-	auto res = tryParseDailString("");
+	auto res = tryParseDialString("");
 	ASSERT_TRUE(res.isError());
 }
 
 
 TEST(TestDialString, parsingAddressOnlyDefaultsProtocolToUnknown) {
-    auto res = tryParseDailString("filename");
+    auto res = tryParseDialString("filename");
 	ASSERT_TRUE(res.isOk());
 	EXPECT_EQ(kProtocolNone, res.unwrap().protocol);
 	EXPECT_EQ("filename", res.unwrap().address);
@@ -40,7 +40,7 @@ TEST(TestDialString, parsingAddressOnlyDefaultsProtocolToUnknown) {
 
 
 TEST(TestDialString, parsingServiceOnlyIsOk) {
-	auto res = tryParseDailString("::http");
+	auto res = tryParseDialString("::http");
 	ASSERT_TRUE(res.isOk());
 	EXPECT_EQ(kProtocolNone, res.unwrap().protocol);
 	EXPECT_EQ("", res.unwrap().address);
@@ -49,7 +49,7 @@ TEST(TestDialString, parsingServiceOnlyIsOk) {
 
 
 TEST(TestDialString, parsingAddressAndProtocolIsOk) {
-    auto res = tryParseDailString("sctp:10.3.2.1");
+    auto res = tryParseDialString("sctp:10.3.2.1");
     ASSERT_TRUE(res.isOk());
 	EXPECT_EQ(kProtocolSCTP, res.unwrap().protocol);
     EXPECT_EQ("10.3.2.1", res.unwrap().address);
@@ -57,7 +57,7 @@ TEST(TestDialString, parsingAddressAndProtocolIsOk) {
 }
 
 TEST(TestDialString, parsingFullValueIsOk) {
-    auto res = tryParseDailString("udp:10.3.2.1:54321");
+    auto res = tryParseDialString("udp:10.3.2.1:54321");
     ASSERT_TRUE(res.isOk());
 	EXPECT_EQ(kProtocolUDP, res.unwrap().protocol);
     EXPECT_EQ("10.3.2.1", res.unwrap().address);
@@ -65,7 +65,7 @@ TEST(TestDialString, parsingFullValueIsOk) {
 }
 
 TEST(TestDialString, parsingUnixPathIsOk) {
-    auto res = tryParseDailString("unix:/dev/null");
+    auto res = tryParseDialString("unix:/dev/null");
     ASSERT_TRUE(res.isOk());
 	EXPECT_EQ(kProtocolUnix, res.unwrap().protocol);
     EXPECT_EQ("/dev/null", res.unwrap().address);
@@ -73,7 +73,7 @@ TEST(TestDialString, parsingUnixPathIsOk) {
 }
 
 TEST(TestDialString, parsingProtocolOnly) {
-    auto res = tryParseDailString("blah:");
+    auto res = tryParseDialString("blah:");
     ASSERT_TRUE(res.isOk());
 	EXPECT_EQ(atom("blah"), res.unwrap().protocol);
     EXPECT_EQ("", res.unwrap().address);
@@ -81,6 +81,6 @@ TEST(TestDialString, parsingProtocolOnly) {
 }
 
 TEST(TestDialString, parsingNonAtomProtocolIsError) {
-	auto res = tryParseDailString("somelongvalue:87212");
+	auto res = tryParseDialString("somelongvalue:87212");
 	ASSERT_TRUE(res.isError());
 }

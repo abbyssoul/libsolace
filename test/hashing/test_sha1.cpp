@@ -27,7 +27,7 @@ using namespace Solace::hashing;
 
 
 TEST(TestHashingSHA1, testAlgorithmName) {
-    EXPECT_EQ(StringLiteral("SHA1"), Sha1{}.getAlgorithm());
+	EXPECT_EQ(StringLiteral("SHA1"), Sha1{}.algorithm());
 }
 
 TEST(TestHashingSHA1, hashEmptyMessage) {
@@ -80,7 +80,7 @@ TEST(TestHashingSHA1, hashABC) {
 TEST(TestHashingSHA1, hashMessageDigest) {
     Sha1 hash;
 
-	EXPECT_EQ(160U, hash.getDigestLength());
+	EXPECT_EQ(160U, hash.digestLength());
 
     char message[] = "abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq";
     hash.update(wrapMemory(message, sizeof(message) - 1));

@@ -71,7 +71,7 @@ details::ErrorString formatErrono(int errorCode) {
 }
 
 
-details::ErrorString formatIlligalArgName(StringLiteral argName) {
+details::ErrorString formatIllegalArgName(StringLiteral argName) {
 	auto const bufferSize = StringWriter::measure("Illegal argument '")
 			+ StringWriter::measure(argName)
 			+ StringWriter::measure("'");
@@ -180,7 +180,7 @@ IllegalArgumentException::IllegalArgumentException() noexcept
 
 
 IllegalArgumentException::IllegalArgumentException(StringLiteral argumentName) noexcept
-	: Exception{formatIlligalArgName(argumentName)}
+	: Exception{formatIllegalArgName(argumentName)}
 {
     // Nothing to do here
 }

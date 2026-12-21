@@ -89,7 +89,7 @@ StringBuilder& StringBuilder::append(char c) {
 }
 
 StringBuilder& StringBuilder::append(Char c) {
-	return append(StringView{c.c_str(), c.getBytesCount()});
+	return append(StringView{c.bytes()});
 }
 
 StringBuilder& StringBuilder::append(StringView cstr) {
@@ -136,7 +136,7 @@ StringBuilder::view() const noexcept {
 }
 
 
-bool StringBuilder::empty() const {
+bool StringBuilder::empty() const noexcept {
     return (_buffer.position() == 0);
 }
 
@@ -147,23 +147,28 @@ StringBuilder::length() const noexcept {
 
 
 StringView
-StringBuilder::substring(size_type from, size_type to) const {
+StringBuilder::substring(size_type from, size_type to) const noexcept {
     auto const data = _buffer.viewWritten();
 	return data.slice(from, to);
 }
 
 
 Optional<StringBuilder::size_type>
-StringBuilder::indexOf(Char const& ch, size_type fromIndex) const {
-    // TODO(abbyssoul): Check for index out of range
+StringBuilder::indexOf(Char ch, size_type fromIndex) const noexcept {
+	if (fromIndex >= length())
+		return none;
 
-    MutableMemoryView::value_type buffer[Char::max_bytes];
-    auto b = wrapMemory(buffer);
+	auto const chSize = ch.bytes().size();
+	if (chSize == 0)
+		return none;
 
-    ByteReader reader(_buffer.viewWritten());
-    for (size_type i = fromIndex; i + ch.getBytesCount() < reader.limit(); ++i) {
+	MutableMemoryView::value_type buffer[Char::kMaxNbBytes];
+	auto b = wrapMemory(buffer).slice(0, chSize);
+
+	auto reader = ByteReader{_buffer.viewWritten()};
+	for (size_type i = fromIndex; i + chSize < reader.limit(); ++i) {
 		b.fill(0);
-		reader.read(i, b.slice(0, ch.getBytesCount()));
+		reader.read(i, b);
 
         if (ch.equals(b)) {
             return Optional<size_type>(i);

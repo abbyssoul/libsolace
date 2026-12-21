@@ -30,7 +30,6 @@ namespace Solace {
 
 /**
  * String Builder to build a string if you really need mutable strings
- * FIXME(abbyssoul): This is not yet implemented.
  */
 class StringBuilder {
 public:
@@ -107,23 +106,23 @@ public:
     StringBuilder& appendFormat(StringView fmt) { return append(fmt); }
 
 
-	StringView substring(size_type from, size_type to) const;
+	StringView substring(size_type from, size_type to) const noexcept;
 	StringBuilder& clear();
 	StringBuilder& erase(size_type position, size_type count = 1);
 	StringBuilder& operator= (const String& str);
 	Char operator[] (size_type index) const;
 
     Optional<size_type> indexOf(const String& str, size_type fromIndex = 0) const;
-    Optional<size_type> indexOf(const Char& ch, size_type fromIndex = 0) const;
+	Optional<size_type> indexOf(Char ch, size_type fromIndex = 0) const noexcept;
     Optional<size_type> indexOf(const char* str, size_type fromIndex = 0) const;
     Optional<size_type> lastIndexOf(const String& str, size_type fromIndex = 0) const;
-    Optional<size_type> lastIndexOf(const Char& ch, size_type fromIndex = 0) const;
+	Optional<size_type> lastIndexOf(Char ch, size_type fromIndex = 0) const noexcept;
     Optional<size_type> lastIndexOf(const char* str, size_type fromIndex = 0) const;
 
-    size_type replace(const Char& what, const Char& with);
+	size_type replace(Char what, Char with);
 	size_type replace(const String& what, const String& by);
 
-	bool empty() const;
+	bool empty() const noexcept;
     size_type length() const noexcept;
 	size_type remaining() const noexcept {
 		return narrow_cast<size_type>(_buffer.remaining());

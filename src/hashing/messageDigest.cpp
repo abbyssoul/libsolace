@@ -42,13 +42,11 @@ MessageDigest::toString() const {
 	}
 
 	auto& buffer = stringBuffer.unwrap();
-	ByteWriter dest{wrapMemory(buffer.data(), buffer.size())};
+	auto writer = ByteWriter{wrapMemory(buffer.data(), buffer.size())};
 
     auto const dataView = _storage.view().view();
-    for (auto i = base16Encode_begin(dataView),
-         end = base16Encode_end(dataView);
-         i != end; ++i) {
-        dest.write((*i).view());
+	for (auto i : base16Encode(dataView)) {
+		writer.write(i.data());
     }
 
 	auto result = makeString(buffer.data(), narrow_cast<String::size_type>(buffer.size()));

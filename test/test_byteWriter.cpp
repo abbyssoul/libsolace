@@ -24,13 +24,20 @@
 using namespace Solace;
 
 
-TEST(TestByteWriter, testConstruction) {
+TEST(TestByteWriter, fromByteBuffer) {
+	constexpr ByteBufferBase::size_type kTestSize = 64;
+	auto dataBuffer = ByteBuffer<kTestSize>{};
+
+	auto buffer = ByteWriter{dataBuffer};
+	EXPECT_EQ(kTestSize, buffer.capacity());
+	EXPECT_EQ(kTestSize, buffer.limit());
+	EXPECT_EQ(0U, buffer.position());
 }
 
-TEST(TestByteWriter, testPositioning) {
+TEST(TestByteWriter, positioning) {
     byte mem[12];
     constexpr ByteWriter::size_type testSize = sizeof(mem);
-    auto buffer = ByteWriter(wrapMemory(mem));
+	auto buffer = ByteWriter{wrapMemory(mem)};
 
     EXPECT_EQ(testSize, buffer.capacity());
     EXPECT_EQ(testSize, buffer.limit());
@@ -52,7 +59,7 @@ TEST(TestByteWriter, testPositioning) {
     EXPECT_TRUE(buffer.advance(1).isError());
 }
 
-TEST(TestByteWriter, testWrite) {
+TEST(TestByteWriter, write) {
     byte destMem[7];
 
     {  // Happy path
@@ -71,6 +78,115 @@ TEST(TestByteWriter, testWrite) {
         // Attempt to write more bytes then fit into the dest buffer
         EXPECT_TRUE(writer.write(viewBytes).isError());
     }
+}
+
+TEST(TestByteWriter, writeByteBuffer) {
+	constexpr ByteBufferBase::size_type kTestSize = 32;
+	auto dest = ByteBuffer<kTestSize>{};
+
+	auto buffer = ByteWriter{dest};
+	EXPECT_EQ(kTestSize, buffer.capacity());
+	EXPECT_EQ(kTestSize, buffer.limit());
+	EXPECT_EQ(0U, buffer.position());
+
+	auto src = ByteBuffer<kTestSize>{};
+	ASSERT_EQ(4U, src.write({static_cast<byte>(0x84),
+						   static_cast<byte>(0x2d),
+						   static_cast<byte>(0xa3),
+						   static_cast<byte>(0x80)}));
+	EXPECT_TRUE(buffer.write(src).isOk());
+
+	EXPECT_EQ(4U, dest.size());
+	EXPECT_EQ(src.data(), dest.data());
+	EXPECT_EQ(static_cast<byte>(0x84), dest[0]);
+	EXPECT_EQ(static_cast<byte>(0x2d), dest[1]);
+	EXPECT_EQ(static_cast<byte>(0xa3), dest[2]);
+	EXPECT_EQ(static_cast<byte>(0x80), dest[3]);
+}
+
+
+TEST(TestByteWriter, writingIntoByteBufferUpdatesItsSize) {
+	auto dest = ByteBuffer<8>{};
+	auto writer = ByteWriter{dest};
+	EXPECT_TRUE(dest.empty());
+
+	EXPECT_TRUE(writer.write(uint8{1}).isOk());
+	EXPECT_EQ(1U, dest.size());
+
+	EXPECT_TRUE(writer.writeBE(uint16{0x0203}).isOk());
+	EXPECT_EQ(3U, dest.size());
+	EXPECT_EQ(1, dest[0]);
+	EXPECT_EQ(2, dest[1]);
+	EXPECT_EQ(3, dest[2]);
+
+	// Failed write leaves the size unchanged
+	byte const tooBig[6] = {};
+	EXPECT_TRUE(writer.write(wrapMemory(tooBig)).isError());
+	EXPECT_EQ(3U, dest.size());
+
+	// Skipping ahead counts as written
+	EXPECT_TRUE(writer.advance(2).isOk());
+	EXPECT_EQ(5U, dest.size());
+}
+
+
+TEST(TestByteWriter, byteBufferSizeIsFurthestPositionWritten) {
+	auto dest = ByteBuffer<8>{};
+	auto writer = ByteWriter{dest};
+
+	byte const data[] = {1, 2, 3, 4};
+	EXPECT_TRUE(writer.write(wrapMemory(data)).isOk());
+	EXPECT_EQ(4U, dest.size());
+
+	// Overwriting the start does not shrink the data
+	writer.rewind();
+	EXPECT_TRUE(writer.write(uint8{9}).isOk());
+	EXPECT_EQ(4U, dest.size());
+	EXPECT_EQ(9, dest[0]);
+	EXPECT_EQ(2, dest[1]);
+
+	EXPECT_TRUE(writer.position(6).isOk());
+	EXPECT_EQ(6U, dest.size());
+}
+
+
+TEST(TestByteWriter, writerOverByteBufferDiscardsPreviousContent) {
+	auto dest = ByteBuffer<8>{};
+	dest.write({1, 2, 3, 4, 5});
+	ASSERT_EQ(5U, dest.size());
+
+	auto writer = ByteWriter{dest};
+	EXPECT_TRUE(dest.empty());
+
+	EXPECT_TRUE(writer.write(uint8{7}).isOk());
+	EXPECT_EQ(1U, dest.size());
+	EXPECT_EQ(7, dest[0]);
+}
+
+
+TEST(TestByteWriter, movedWriterKeepsUpdatingByteBuffer) {
+	auto dest = ByteBuffer<8>{};
+	auto writer = ByteWriter{dest};
+	EXPECT_TRUE(writer.write(uint8{1}).isOk());
+
+	auto moved = mv(writer);
+	EXPECT_TRUE(moved.write(uint8{2}).isOk());
+	EXPECT_EQ(2U, dest.size());
+
+	auto assigned = ByteWriter{};
+	assigned = mv(moved);
+	EXPECT_TRUE(assigned.write(uint8{3}).isOk());
+	EXPECT_EQ(3U, dest.size());
+	EXPECT_EQ(3, dest[2]);
+}
+
+
+TEST(TestByteWriter, writerOverViewDoesNotTrackByteBuffer) {
+	auto dest = ByteBuffer<8>{};
+	auto writer = ByteWriter{dest.storage()};
+
+	EXPECT_TRUE(writer.write(uint8{1}).isOk());
+	EXPECT_TRUE(dest.empty());
 }
 
 

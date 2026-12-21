@@ -131,6 +131,30 @@ TEST(TestUUID, testFormattable) {
 
 }
 
+TEST(TestUUID, toStringInplace) {
+	byte const bytes[] = {0x12, 0x3e, 0x45, 0x67, 0xe8, 0x9b, 0x12, 0xd3,
+						  0xa4, 0x56, 0x42, 0x66, 0x55, 0x44, 0x0, 0x0};
+
+	auto const uuid = UUID{bytes};
+	byte buff[UUID::StringSize + 1];
+
+	EXPECT_EQ(StringView("123e4567-e89b-12d3-a456-426655440000"),
+							uuid.toString(wrapMemory(buff)));
+}
+
+
+TEST(TestUUID, toStringInplace_NoSpace) {
+	byte const bytes[] = {0x12, 0x3e, 0x45, 0x67, 0xe8, 0x9b, 0x12, 0xd3,
+						  0xa4, 0x56, 0x42, 0x66, 0x55, 0x44, 0x0, 0x0};
+
+	auto const uuid = UUID{bytes};
+	byte buff[9];
+
+	EXPECT_EQ(StringView("123e4567-"),
+							uuid.toString(wrapMemory(buff)));
+}
+
+
 TEST(TestUUID, testParsable) {
     auto nullParseResult = UUID::parse("00000000-0000-0000-0000-000000000000");
     EXPECT_TRUE(nullParseResult.isOk());

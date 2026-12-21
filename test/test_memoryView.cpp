@@ -361,3 +361,31 @@ TEST(TestMemoryView, testPlacementConstruct) {
         EXPECT_EQ(0, SimpleType::InstanceCount);
     }
 }
+
+
+TEST(TestMemoryview, advanceFrom) {
+	byte src[3];
+	auto memSlice = wrapMemory(src);
+	auto start = memSlice.begin();
+	auto next = start;
+	++next;
+	auto last = memSlice.end();
+	--last;
+
+	// Advancing by 0 value always give input back
+	EXPECT_EQ(start, memSlice.advanceFrom(start, 0));
+	EXPECT_EQ(next, memSlice.advanceFrom(next, 0));
+	EXPECT_EQ(next, memSlice.advanceFrom(next, 0));
+	EXPECT_EQ(memSlice.end(), memSlice.advanceFrom(memSlice.end(), 0));
+
+	EXPECT_EQ(next, memSlice.advanceFrom(start, 1));
+	EXPECT_EQ(memSlice.end(), memSlice.advanceFrom(start, memSlice.size()));
+	EXPECT_EQ(memSlice.end(), memSlice.advanceFrom(start, 20));
+
+	EXPECT_EQ(memSlice.end(), memSlice.advanceFrom(last, 1));
+	EXPECT_EQ(memSlice.end(), memSlice.advanceFrom(last, 10));
+
+	// Advancing end() by any value always gives end() back
+	EXPECT_EQ(memSlice.end(), memSlice.advanceFrom(memSlice.end(), 3));
+
+}

@@ -51,13 +51,13 @@ public:
      * Get a string name of the hashing algorithm.
      * @return A string name of the hashing algorithm.
      */
-    StringView getAlgorithm() const override;
+	StringView algorithm() const noexcept override;
 
     /**
      * Get a length of the digest in bytes.
      * @return Length of the digest produced by this algorithm.
      */
-    size_type getDigestLength() const override;
+	size_type digestLength() const noexcept override;
 
     /**
      * Update the digest with the given input.
@@ -66,7 +66,7 @@ public:
      */
     HashingAlgorithm& update(MemoryView input) override;
 
-    /*
+	/**
      * Completes the hash computation by performing final operations such as padding.
      * @return An array of bytes representing message digest.
      */
@@ -91,7 +91,7 @@ public:
 
     using HashingAlgorithm::update;
 
-    Murmur3_128(uint32 seed) noexcept
+	constexpr Murmur3_128(uint32 seed) noexcept
         : _hash{0, 0}
         , _seed{seed}
     {}
@@ -100,13 +100,13 @@ public:
      * Get a string name of the hashing algorithm.
      * @return A string name of the hashing algorithm.
      */
-    StringView getAlgorithm() const override;
+	StringView algorithm() const noexcept override;
 
     /**
      * Get a length of the digest in bytes.
      * @return Length of the digest produced by this algorithm.
      */
-    size_type getDigestLength() const override;
+	size_type digestLength() const noexcept override;
 
     /**
      * Update the digest with the given input.
@@ -115,7 +115,7 @@ public:
      */
     HashingAlgorithm& update(MemoryView input) override;
 
-    /*
+	/**
      * Completes the hash computation by performing final operations such as padding.
      * @return An array of bytes representing message digest.
      */

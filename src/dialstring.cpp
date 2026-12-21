@@ -20,9 +20,9 @@ using namespace Solace;
 
 
 Result<DialString, Error>
-Solace::tryParseDailString(Solace::StringView data) noexcept {
+Solace::tryParseDialString(Solace::StringView data) noexcept {
 	if (data.empty())
-		return makeError(BasicError::InvalidInput, "tryParseDailString");
+		return makeError(BasicError::InvalidInput, "tryParseDialString");
 
 	auto result = Result<DialString, Error>{types::okTag, in_place, kProtocolNone, data};
 	auto& ds = *result;
@@ -34,7 +34,7 @@ Solace::tryParseDailString(Solace::StringView data) noexcept {
 				if (auto parseResult = tryParseAtom(split.trim())) {
 					ds.protocol = *parseResult;
 				} else {
-					result = makeError(BasicError::InvalidInput, "tryParseDailString");
+					result = makeError(BasicError::InvalidInput, "tryParseDialString");
 				}
             } else if (i == 1) {
 				ds.address = split.trim();

@@ -62,7 +62,7 @@ struct LIFETIME_HINT_POINTER(char) StringView {
         : _size{count}
 		, _data{(cstr == nullptr)
 				 ? (assertTrue(count == 0), cstr)
-				 : assertNotNull(cstr)
+				 : cstr  //  : assertNotNull(cstr)
                 }
     {}
 
@@ -302,7 +302,7 @@ struct LIFETIME_HINT_POINTER(char) StringView {
      */
     template<typename Callable>
     std::enable_if_t<isCallable<Callable, StringView>::value, size_type>
-	split(StringView delim, Callable&& cb) const {
+	split(StringView delim, Callable&& cb) const noexcept(std::is_nothrow_invocable_v<Callable, StringView>) {
         auto const delimLength = delim.size();
         auto const thisSize = size();
 
@@ -342,8 +342,8 @@ struct LIFETIME_HINT_POINTER(char) StringView {
     }
 
     template<typename Callable>
-    std::enable_if_t<isCallable<Callable, StringView, StringView::size_type, StringView::size_type>::value, size_type>
-    split(StringView delim, Callable&& f) const {
+	std::enable_if_t<isCallable<Callable, StringView, StringView::size_type, StringView::size_type>::value, size_type>
+	split(StringView delim, Callable&& f) const noexcept(std::is_nothrow_invocable_v<Callable, StringView, StringView::size_type, StringView::size_type>) {
         auto const delimLength = delim.size();
         auto const thisSize = size();
         size_type delimCount = 0;
@@ -377,7 +377,7 @@ struct LIFETIME_HINT_POINTER(char) StringView {
 	 * @return A count of substrings.
      */
     template<typename Callable>
-	size_type split(value_type delim, Callable&& cb) const {
+	size_type split(value_type delim, Callable&& cb) const noexcept(std::is_nothrow_invocable_v<Callable, StringView>) {
         auto const thisSize = size();
         size_type from = 0, count = 1;
 

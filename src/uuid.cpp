@@ -102,30 +102,26 @@ UUID::toString() const {
 
 StringView
 UUID::toString(MutableMemoryView buffer) const {
-	ByteWriter dest{buffer};
-	Base16Encoder encoder{dest};
+	auto writer = ByteWriter{buffer};
+	auto encoder = Base16Encoder{writer};
 
     auto dataView = view();
     // 123e4567-e89b-12d3-a456-426655440000
     // 8-4-4-4-12
-    encoder.encode(dataView.slice(0,   4));
-    dest.write('-');
-    encoder.encode(dataView.slice(4,   6));
-    dest.write('-');
-    encoder.encode(dataView.slice(6,   8));
-    dest.write('-');
-    encoder.encode(dataView.slice(8,  10));
-    dest.write('-');
-    encoder.encode(dataView.slice(10, 16));
+	encoder.write(dataView.slice(0,   4));
+	writer.write('-');
+	encoder.write(dataView.slice(4,   6));
+	writer.write('-');
+	encoder.write(dataView.slice(6,   8));
+	writer.write('-');
+	encoder.write(dataView.slice(8,  10));
+	writer.write('-');
+	encoder.write(dataView.slice(10, 16));
 
 	return StringView{buffer.slice(0, StringSize)};
 }
 
 
-
-// Here we are stealing a function from base16.cpp
-Result<byte, Error>
-charToBin(byte c);
 
 
 Result<UUID, Error>
@@ -139,15 +135,12 @@ UUID::parse(StringView const& str) {
     const char* src = str.data();
     for (size_type i = 0; i < StringSize; ++i) {
         if (src[i] != '-') {
-            auto high = charToBin(src[i]);
-            auto low =  charToBin(src[i + 1]);
+			auto maybeByte = base16DecodeByte(src[i], src[i + 1]);
+			if (!maybeByte) {
+				return maybeByte.moveError();
+			}
 
-            if (!high)
-				return high.moveError();
-            if (!low)
-				return low.moveError();
-
-            *(dest++) = static_cast<byte>(high.unwrap() << 4) + static_cast<byte>(low.unwrap());
+			*(dest++) = *maybeByte;
             i += 1;
         }
     }

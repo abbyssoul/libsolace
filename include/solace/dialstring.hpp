@@ -29,13 +29,12 @@
 
 namespace Solace {
 
-inline constexpr AtomValue kProtocolNone = Solace::atom("");
-inline constexpr AtomValue kProtocolUnix = atom("unix");
-inline constexpr AtomValue kProtocolTCP = atom("tcp");
-inline constexpr AtomValue kProtocolUDP = atom("udp");
-inline constexpr AtomValue kProtocolSCTP = atom("sctp");
-inline constexpr AtomValue kProtocolTIPC = atom("tipc");
-
+inline constexpr AtomValue kProtocolNone	= atom("");
+inline constexpr AtomValue kProtocolUnix	= atom("unix");
+inline constexpr AtomValue kProtocolTCP 	= atom("tcp");
+inline constexpr AtomValue kProtocolUDP 	= atom("udp");
+inline constexpr AtomValue kProtocolSCTP 	= atom("sctp");
+inline constexpr AtomValue kProtocolTIPC 	= atom("tipc");
 
 
 /**
@@ -51,18 +50,22 @@ inline constexpr AtomValue kProtocolTIPC = atom("tipc");
  *
  */
 struct DialString {
-	AtomValue	protocol;	 //!< Network protocol used to connect to a resource (tcp, unix, udp, scpt etc.)
-	StringView  address;	 //!< Network address of remote resource. Usually IP, FQDN or file name.
-	StringView  service{};	 //!< Name of the service to connect to. Can be port number for TCP/UDP
+	AtomValue 	protocol;	 //!< Atom value used to identify network protocol used to connect to a resource (tcp, unix, udp, sctp etc.)
+	StringView 	address;	 //!< Network address of remote resource. Usually IP, FQDN or file name.
+	StringView 	service{};	 //!< Optional name of a service to connect to. In case of TCP/UDP it is usually be port number.
 };
 
+
 /**
- * @brief Parse DailString from a string input.
- * @param data A string possibly representing a dial string.
- * @return Result of parsing: either a DialString or an error.
+ * @brief Parse DialString from a string input.
+ * Attempt to parse an input string and return an error if failed. 
+ * Returned DialString struct won't own memory and 
+ * the lifetime of the output can not exceed the lifetime of the string buffer.
+ * 
+ * @param connectionString A string representing a dial string.
+ * @return Result of parsing: either a DialString struct or an error.
  */
-Result<DialString, Error>
-tryParseDailString(StringView data) noexcept;
+auto tryParseDialString(StringView connectionString) noexcept -> Result<DialString, Error>;
 
 
 }  // end of namespace Solace

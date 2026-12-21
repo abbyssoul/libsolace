@@ -20,7 +20,9 @@ set(TEST_SOURCE_FILES
         test_vector.cpp
         test_dictionary.cpp
         test_base16.cpp
+        test_base32.cpp
         test_base64.cpp
+        test_byteBuffer.cpp
         test_byteReader.cpp
         test_byteWriter.cpp
         test_uuid.cpp
@@ -39,17 +41,18 @@ set(TEST_SOURCE_FILES
         )
 
 enable_testing()
-
-find_package(GTest REQUIRED CONFIG)
+find_package(GTest REQUIRED)
 
 add_executable(test_${PROJECT_NAME} EXCLUDE_FROM_ALL ${TEST_SOURCE_FILES})
 
 target_link_libraries(test_${PROJECT_NAME}
     ${PROJECT_NAME}
-    $<$<NOT:$<PLATFORM_ID:Darwin>>:rt>
     GTest::gtest
+    $<$<NOT:$<PLATFORM_ID:Darwin>>:rt>
     )
 
-add_test(NAME test_${PROJECT_NAME}
+add_test(
+    NAME test_${PROJECT_NAME}
     COMMAND test_${PROJECT_NAME}
-    )
+)
+

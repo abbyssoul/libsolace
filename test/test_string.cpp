@@ -192,10 +192,13 @@ TEST(TestString, testContains) {
 TEST(TestString, testLength) {
 	String const source = makeString(StringLiteral{""});
 	String const world = makeString(StringLiteral{"world"});
-    // FIXME: Add utf9 example
+	String const utfword = makeString(StringLiteral{"привет"});
 
     EXPECT_EQ(0, source.length());
     EXPECT_EQ(5, world.length());
+
+	EXPECT_EQ(12, utfword.length());
+//	EXPECT_EQ(6, utfword.length());
 }
 
 
@@ -610,7 +613,7 @@ TEST(TestString, test_iterable_forEach) {
 //        }
 
 //        ident.forEach([&summ](const Char& c) {
-//            summ -= c.getValue();
+//            summ -= c.codePoint();
 //        });
 
 //        EXPECT_EQ(0, summ);

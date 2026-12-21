@@ -99,6 +99,19 @@ ByteReader::read(MemoryView::MutableMemoryAddress dest, size_type bytesToRead) n
 }
 
 
+Result<ByteReader::size_type, Error>
+ByteReader::readUpto(MemoryView::MutableMemoryAddress dest, size_type limit) noexcept {
+	auto const available = remaining();
+	auto const bytesToRead = (available < limit) ? available : limit;
+	auto result = read(dest, bytesToRead);
+	if (!result) {
+		return result.moveError();
+	}
+
+	return Ok(bytesToRead);
+}
+
+
 Result<void, Error>
 ByteReader::read(size_type offset, MutableMemoryView dest) const noexcept {
 	auto const bytesToRead = dest.size();

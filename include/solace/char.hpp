@@ -30,36 +30,35 @@ namespace Solace {
 
 /**
  * Immutable UTF Character.
+ * More precise 'Unicode scalar value', which is similar to, but not the same as, a 'Unicode code point'.
+ *
+ * A char is always four bytes in size.
+ * This is a different representation than a given character would have as part of a String or StringView.
  *
  */
-struct Char {
+struct Char final {
 
     // Widest code point is 4 bytes width.
 	using value_type = uint32;
 	using size_type = uint16;
 
     // Max bytes used for a representation
-    static constexpr size_type max_bytes = sizeof(uint32);
+	static constexpr size_type kMaxNbBytes = 4;
+
+//	U+FFFD (�) is used in Unicode to represent a decoding error.
+	static const Char kReplacementCharacter;
 
 public:
     /** Default constructor for <empty> character. */
 	constexpr Char() noexcept
-		: _value{}
-    {}
-
-    /** Construct new character from a byte value */
-	constexpr Char(byte c) noexcept
 		: _value{0}
-	{
-		_bytes[0] = c;
-		_bytes[1] = 0;
-	}
+    {}
 
     /** Construct new character from an ASCII char */
     Char(char c);
 
     /** Construct new character from Unicode code-point value */
-	Char(value_type codePoint) noexcept;
+	Char(value_type cp) noexcept;
 
     /** Copy-Construct character. */
 	Char(Char const& c) noexcept
@@ -80,40 +79,31 @@ public:
 	Char(MemoryView bytes);
 
     /** Returns the code-point value of the character. */
-	constexpr value_type getValue() const noexcept {
-        return _value;
-    }
-
-    /** Returns the code-point value of the character. */
-    size_type getBytesCount() const noexcept;
-
-    /** Get raw data representation of the code-point */
-    // FIXME: No good reason to use it, ever!
-    const char* c_str() const noexcept;
+	value_type codePoint() const noexcept;
 
     /** Get raw bytes representation of the code-point */
-	MemoryView getBytes() const;
+	MemoryView bytes() const noexcept;
 
     /** Returns true if this character is equal to given. */
 	constexpr bool equals(Char const& rhs) const noexcept {
-        return (getValue() == rhs.getValue());
+		return (_value == rhs._value);
     }
 
     /** Returns true if this character is not equal to given. */
 	bool operator< (Char const& rhs) const noexcept {
-        return (getValue() < rhs.getValue());
+		return (codePoint() < rhs.codePoint());
     }
     /** Returns true if this character is not equal to given. */
 	bool operator<= (Char const& rhs) const noexcept {
-        return (getValue() <= rhs.getValue());
+		return (codePoint() <= rhs.codePoint());
     }
     /** Returns true if this character is not equal to given. */
 	bool operator> (Char const& rhs) const noexcept {
-        return (getValue() > rhs.getValue());
+		return (codePoint() > rhs.codePoint());
     }
     /** Returns true if this character is not equal to given. */
 	bool operator>= (Char const& rhs) const noexcept {
-        return (getValue() >= rhs.getValue());
+		return (codePoint() >= rhs.codePoint());
     }
 
     //!< True is given character is a digit.
@@ -199,73 +189,73 @@ public:
     }
 
     //!< True is given character is a digit.
-	static bool isDigit(Char const& c) noexcept { return c.isDigit(); }
+	static bool isDigit(Char c) noexcept { return c.isDigit(); }
 
     //!< True is given character is hex digit.
-	static bool isXDigit(Char const& c) noexcept { return c.isXDigit(); }
+	static bool isXDigit(Char c) noexcept { return c.isXDigit(); }
 
     //!< True is given character is a letter.
-	static bool isLetter(Char const& c) noexcept { return c.isLetter(); }
+	static bool isLetter(Char c) noexcept { return c.isLetter(); }
 
     //!< True is given character is digit or letter.
-	static bool isLetterOrDigit(Char const& c) noexcept { return c.isLetterOrDigit(); }
+	static bool isLetterOrDigit(Char c) noexcept { return c.isLetterOrDigit(); }
 
     //!< True is given character is in upper case.
-	static bool isUpperCase(Char const& c) noexcept { return c.isUpperCase(); }
+	static bool isUpperCase(Char c) noexcept { return c.isUpperCase(); }
 
     //!< True is given character is in lower case.
-	static bool isLowerCase(Char const& c) noexcept { return c.isLowerCase(); }
+	static bool isLowerCase(Char c) noexcept { return c.isLowerCase(); }
 
     //!< True is given character is space.
-	static bool isWhitespace(Char const& c) noexcept { return c.isWhitespace(); }
+	static bool isWhitespace(Char c) noexcept { return c.isWhitespace(); }
 
     /** Determine if a character may be used in an identifier.
      *
      * @return True if given character might be used as identifier.
      */
-	static bool isSymbol(Char const& c) noexcept { return c.isSymbol(); }
+	static bool isSymbol(Char c) noexcept { return c.isSymbol(); }
 
     /** Determine if a character may be used in an identifier.
      *
      * @return True if given character might be used as first symbol of an identifier.
      */
-	static bool isFirstSymbol(Char const& c) noexcept { return c.isFirstSymbol(); }
+	static bool isFirstSymbol(Char c) noexcept { return c.isFirstSymbol(); }
 
     /** Determine if a character is a new line character
      *
      * @return True if given character is a new line character
      */
-	static bool isNewLine(Char const& c) noexcept { return c.isNewLine(); }
+	static bool isNewLine(Char c) noexcept { return c.isNewLine(); }
 
     //!< Check if character is a control character
-	static bool isCntrl(Char const& c) noexcept { return c.isCntrl(); }
+	static bool isCntrl(Char c) noexcept { return c.isCntrl(); }
 
     //!< Check if character has graphical representation
-	static bool isGraphical(Char const& c) noexcept { return c.isGraphical(); }
+	static bool isGraphical(Char c) noexcept { return c.isGraphical(); }
 
     //!< Check if character is printable
-	static bool isPrintable(Char const& c) noexcept { return c.isPrintable(); }
+	static bool isPrintable(Char c) noexcept { return c.isPrintable(); }
 
     //!< Check if character is a punctuation character
-	static bool isPunctuation(Char const& c) noexcept { return c.isPunctuation(); }
+	static bool isPunctuation(Char c) noexcept { return c.isPunctuation(); }
 
     /** Converts the character argument to lower case.
      *
      * @return Lower case of the character or argument if conversion is N/A
      */
-	static Char toLower(Char const& c) noexcept { return c.toLower(); }
+	static Char toLower(Char c) noexcept { return c.toLower(); }
 
     /** Converts the character argument to upper case.
      *
      * @return Upper case of the character or argument if conversion is N/A
      */
-	static Char toUpper(Char const& c) noexcept { return c.toUpper(); }
+	static Char toUpper(Char c) noexcept { return c.toUpper(); }
 
 private:
 
     union {
         value_type 	_value;
-        byte		_bytes[max_bytes + 1];
+		byte		_bytes[kMaxNbBytes + 1];
     };  // Unicode code-point
 
 };
@@ -273,6 +263,14 @@ private:
 
 inline void swap(Char& lhs, Char& rhs) noexcept {
     lhs.swap(rhs);
+}
+
+inline bool operator == (Char const& lhs, Char const& rhs) noexcept {
+	return lhs.equals(rhs);
+}
+
+inline bool operator != (Char const& lhs, Char const& rhs) noexcept {
+	return !(lhs == rhs);
 }
 
 }  // End of namespace Solace

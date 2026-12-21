@@ -21,202 +21,274 @@
 #include "solace/base64.hpp"
 #include "solace/posixErrorDomain.hpp"
 
-#include <climits>
+#include <algorithm>  // std::min
 
 
 using namespace Solace;
 
 
-static constexpr byte kBase64Alphabet[65] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-static constexpr byte kBase64UrlAlphabet[65] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+namespace /* anonymous */ {
+
+using size_type = Encoder::size_type;
+
+constexpr byte PadCharacter = '=';
+constexpr byte Base64Alphabet[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+constexpr byte Base64UrlAlphabet[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+
+/// Number of significant characters in an encoded block, indexed by the number of source bytes [0, 3].
+constexpr size_type EncodedChars[] = {0, 2, 3, 4};
 
 
-Result<void, Error>
-base64encode(ByteWriter& dest, MemoryView const& src, byte const alphabet[65]) {
-    MemoryView::size_type i = 0;
+/**
+ * Get the value of a Base64 digit.
+ * @param c Character to decode.
+ * @param alphabet Alphabet of the encoding. Only the last two characters differ between variants.
+ * @return Value of the digit, or none if the character is not in the alphabet.
+ */
+Optional<byte>
+base64DigitValue(byte c, byte const alphabet[]) noexcept {
+	if (c >= 'A' && c <= 'Z') {
+		return static_cast<byte>(c - 'A');
+	}
+	if (c >= 'a' && c <= 'z') {
+		return static_cast<byte>(c - 'a' + 26);
+	}
+	if (c >= '0' && c <= '9') {
+		return static_cast<byte>(c - '0' + 52);
+	}
+	if (c == alphabet[62]) {
+		return static_cast<byte>(62);
+	}
+	if (c == alphabet[63]) {
+		return static_cast<byte>(63);
+	}
 
-    for (; i + 2 < src.size(); i += 3) {
-        byte const encoded[] = {
-            alphabet[ (src[i] >> 2) & 0x3F],
-            alphabet[((src[i] & 0x3) << 4)     | (static_cast<int>(src[i + 1] & 0xF0) >> 4)],
-            alphabet[((src[i + 1] & 0xF) << 2) | (static_cast<int>(src[i + 2] & 0xC0) >> 6)],
-            alphabet[  src[i + 2] & 0x3F]
-        };
-
-        auto res = dest.write(wrapMemory(encoded));
-        if (!res)
-			return res.moveError();
-    }
-
-
-    if (i < src.size()) {
-        byte encoded[4];
-        encoded[0] = alphabet[(src[i] >> 2) & 0x3F];
-        if (i + 1 == src.size()) {
-            encoded[1] = alphabet[((src[i] & 0x3) << 4)];
-            encoded[2] = '=';
-        } else {
-            encoded[1] = alphabet[((src[i] & 0x3) << 4) | (static_cast<int>(src[i + 1] & 0xF0) >> 4)];
-            encoded[2] = alphabet[((src[i + 1] & 0xF) << 2)];
-        }
-
-        encoded[3] = '=';
-        auto res = dest.write(wrapMemory(encoded));
-        if (!res)
-			return res.moveError();
-    }
-
-    return Ok();
+	return none;
 }
 
 
+/// Encode up to 3 bytes into one 4-character block, padded with '='.
+Base64EncoderFrame
+encodeBlock(MemoryView block, byte const alphabet[]) noexcept {
+	auto frame = Base64EncoderFrame{};
+	auto const blockSize = block.size();
+	if (blockSize == 0) {
+		return frame;
+	}
 
-/* aaaack but it's fast and const should make it shared text page. */
-static const byte pr2six[256] = {
-    /* ASCII table */
-//  00, 01, 02, 03, 04, 05, 06, 07, 08, 09, 0A, 0B, 0C, 0D, 0E, 0F,
-    64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64,  // 00..0F
-    64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64,  // 10..1F
-    64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 62, 64, 64, 64, 63,  // 20..2F
-    52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 64, 64, 64, 64, 64, 64,  // 30..3F
-    64,  0,  1,  2,  3,  4,  5,  6,  7,  8,  9, 10, 11, 12, 13, 14,  // 40..4F
-    15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 64, 64, 64, 64, 64,  // 50..5F
-    64, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40,  // 60..6F
-    41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 64, 64, 64, 64, 64,  // 70..7F
-    64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64,  // 80..8F
-    64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64,  // 90..9F
-    64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64,  // A0..AF
-    64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64,  // B0..BF
-    64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64,  // C0..CF
-    64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64,  // D0..DF
-    64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64,  // E0..EF
-    64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64   // F0..FF
-};
+	// Pack the block into the top 24 bits.
+	uint32 bits = 0;
+	for (auto const value : block) {
+		bits = (bits << 8) | value;
+	}
+	bits <<= 8 * (Base64Encoder::BlockSize - blockSize);
+
+	byte encoded[Base64Decoder::BlockSize];
+	auto const nbChars = EncodedChars[blockSize];
+	for (size_type i = 0; i < Base64Decoder::BlockSize; ++i) {
+		encoded[i] = (i < nbChars)
+				? alphabet[(bits >> (18 - 6 * i)) & 0x3F]
+				: PadCharacter;
+	}
+
+	frame.write(wrapMemory(encoded));
+
+	return frame;
+}
 
 
-static const byte prUrl2six[256] = {
-    /* ASCII table */
-//  00, 01, 02, 03, 04, 05, 06, 07, 08, 09, 0A, 0B, 0C, 0D, 0E, 0F,
-    64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64,  // 00..0F
-    64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64,  // 10..1F
-    64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 62, 64, 64,  // 20..2F
-    52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 64, 64, 64, 64, 64, 64,  // 30..3F
-    64,  0,  1,  2,  3,  4,  5,  6,  7,  8,  9, 10, 11, 12, 13, 14,  // 40..4F
-    15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 64, 64, 64, 64, 63,  // 50..5F
-    64, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40,  // 60..6F
-    41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 64, 64, 64, 64, 64,  // 70..7F
-    64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64,  // 80..8F
-    64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64,  // 90..9F
-    64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64,  // A0..AF
-    64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64,  // B0..BF
-    64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64,  // C0..CF
-    64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64,  // D0..DF
-    64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64,  // E0..EF
-    64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64   // F0..FF
-};
+/// Decode one 4-character block into up to 3 bytes.
+Result<Base64DecoderFrame, Error>
+decodeBlock(MemoryView block, byte const alphabet[]) noexcept {
+	if (block.size() != Base64Decoder::BlockSize) {
+		return makeError(BasicError::InvalidInput, "Base64Decoder: incomplete block");
+	}
 
+	// Padding is only allowed at the end of a block: one or two '=' characters.
+	auto nbChars = Base64Decoder::BlockSize;
+	while (nbChars > 0 && block[nbChars - 1] == PadCharacter) {
+		--nbChars;
+	}
+
+	if (nbChars < 2) {
+		return makeError(BasicError::InvalidInput, "Base64Decoder: invalid padding");
+	}
+
+	uint32 bits = 0;
+	for (size_type i = 0; i < nbChars; ++i) {
+		auto const value = base64DigitValue(block[i], alphabet);
+		if (!value) {
+			return makeError(BasicError::InvalidInput, "Base64Decoder: invalid character");
+		}
+
+		bits = (bits << 6) | *value;
+	}
+	bits <<= 6 * (Base64Decoder::BlockSize - nbChars);
+
+	auto const nbBytes = nbChars - 1;
+	byte decoded[Base64Encoder::BlockSize];
+	for (size_type i = 0; i < nbBytes; ++i) {
+		decoded[i] = static_cast<byte>(bits >> (16 - 8 * i));
+	}
+
+	auto frame = Base64DecoderFrame{};
+	frame.write(wrapMemory(decoded, nbBytes));
+
+	return Ok(frame);
+}
 
 
 Result<void, Error>
-base64decode(ByteWriter& dest, MemoryView src, byte const* decodingTable) {
-	if (src.empty()) {
-		return makeError(SystemErrors::NODATA, "base64decode");
-    }
+encodeInto(ByteWriter& dest, MemoryView src, byte const alphabet[]) {
+	auto const srcSize = src.size();
+	for (size_type i = 0; i < srcSize; i += Base64Encoder::BlockSize) {
+		if (auto res = dest.write(encodeBlock(src.slice(i, i + Base64Encoder::BlockSize), alphabet)); !res) {
+			return res;
+		}
+	}
 
-	byte const* bufin = src.begin();
-	while (decodingTable[*(bufin++)] <= 63)  // Count decodable bytes
-    {}
-
-	auto nprbytes = (bufin - src.begin()) - 1;
-	bufin = src.begin();
-
-    while (nprbytes > 4) {
-        byte const encoded[] = {
-            static_cast<byte>(decodingTable[bufin[0]] << 2 | decodingTable[bufin[1]] >> 4),
-            static_cast<byte>(decodingTable[bufin[1]] << 4 | decodingTable[bufin[2]] >> 2),
-            static_cast<byte>(decodingTable[bufin[2]] << 6 | decodingTable[bufin[3]])
-        };
-
-        auto res = dest.write(wrapMemory(encoded));
-        if (!res)
-			return res.moveError();
-
-        bufin += 4;
-        nprbytes -= 4;
-    }
-
-    /* Note: (nprbytes == 1) would be an error, so just ingore that case */
-    if (nprbytes > 1) {
-        auto res = dest.write(static_cast<byte>(decodingTable[bufin[0]] << 2 | decodingTable[bufin[1]] >> 4));
-        if (!res)
-			return res.moveError();
-    }
-    if (nprbytes > 2) {
-        auto res = dest.write(static_cast<byte>(decodingTable[bufin[1]] << 4 | decodingTable[bufin[2]] >> 2));
-        if (!res)
-			return res.moveError();
-    }
-    if (nprbytes > 3) {
-        auto res = dest.write(static_cast<byte>(decodingTable[bufin[2]] << 6 | decodingTable[bufin[3]]));
-        if (!res)
-			return res.moveError();
-    }
-
-    return Ok();
+	return Ok();
 }
+
+
+Result<void, Error>
+decodeInto(ByteWriter& dest, MemoryView src, byte const alphabet[]) {
+	auto const srcSize = src.size();
+	if (srcSize % Base64Decoder::BlockSize != 0) {
+		return makeError(BasicError::InvalidInput, "Base64Decoder::write(): input size must be a multiple of 4");
+	}
+
+	for (size_type i = 0; i < srcSize; i += Base64Decoder::BlockSize) {
+		auto maybeFrame = decodeBlock(src.slice(i, i + Base64Decoder::BlockSize), alphabet);
+		if (!maybeFrame) {
+			return maybeFrame.moveError();
+		}
+
+		auto const& frame = *maybeFrame;
+		auto const isLastBlock = (i + Base64Decoder::BlockSize == srcSize);
+		if (!isLastBlock && frame.size() < Base64Encoder::BlockSize) {
+			return makeError(BasicError::InvalidInput, "Base64Decoder::write(): padding before the end of input");
+		}
+
+		if (auto res = dest.write(frame); !res) {
+			return res;
+		}
+	}
+
+	return Ok();
+}
+
+
+Base64DecoderFrame
+decodeBlockOrEmpty(MemoryView block, byte const alphabet[]) noexcept {
+	auto maybeFrame = decodeBlock(block, alphabet);
+	if (!maybeFrame) {
+		return Base64DecoderFrame{};
+	}
+
+	return *maybeFrame;
+}
+
+}  // anonymous namespace
 
 
 Base64Encoder::size_type
-Base64Encoder::encodedSize(size_type len) {
-    return ((4 * len / 3) + 3) & ~3;
+Base64Encoder::encodedSize(size_type len) noexcept {
+	return Base64Decoder::BlockSize * ((len + BlockSize - 1) / BlockSize);
 }
 
 
 Base64Decoder::size_type
-Base64Decoder::decodedSize(MemoryView data) {
-    if (data.empty()) {
-        return 0;
-    }
+Base64Decoder::decodedSize(MemoryView data) noexcept {
+	auto const dataSize = data.size();
+	if (dataSize % BlockSize != 0) {
+		return 0;
+	}
 
-    if (data.size() % 4) {
-        return 0;  // FIXME: Probably throw!
-    }
+	size_type nbPads = 0;
+	while (nbPads < 2 && nbPads < dataSize && data[dataSize - 1 - nbPads] == PadCharacter) {
+		++nbPads;
+	}
 
-    size_type nprbytes = 0;
-    for (const auto& b : data) {
-        if (pr2six[b] <= 63) {
-            ++nprbytes;
-        } else {
-            break;
-        }
-    }
-
-    return (nprbytes * 3 / 4);
-}
-
-
-Base64Decoder::size_type
-Base64Decoder::encodedSize(MemoryView data) const {
-    return decodedSize(data);
+	return (dataSize / BlockSize) * Base64Encoder::BlockSize - nbPads;
 }
 
 
 Result<void, Error>
-Base64Encoder::encode(MemoryView src) {
-   return base64encode(*getDestBuffer(), src, kBase64Alphabet);
+Base64Encoder::write(MemoryView src) {
+	return encodeInto(writer(), src, Base64Alphabet);
 }
 
-Result<void, Error>
-Base64UrlEncoder::encode(MemoryView src) {
-    return base64encode(*getDestBuffer(), src, kBase64UrlAlphabet);
-}
 
 Result<void, Error>
-Base64Decoder::encode(MemoryView src) {
-    return base64decode(*getDestBuffer(), src, pr2six);
+Base64UrlEncoder::write(MemoryView src) {
+	return encodeInto(writer(), src, Base64UrlAlphabet);
 }
 
+
 Result<void, Error>
-Base64UrlDecoder::encode(MemoryView src) {
-    return base64decode(*getDestBuffer(), src, prUrl2six);
+Base64Decoder::write(MemoryView src) {
+	return decodeInto(writer(), src, Base64Alphabet);
+}
+
+
+Result<void, Error>
+Base64UrlDecoder::write(MemoryView src) {
+	return decodeInto(writer(), src, Base64UrlAlphabet);
+}
+
+
+Base64EncodingIterator&
+Base64EncodingIterator::operator++ () noexcept {
+	_index = std::min(_index + Base64Encoder::BlockSize, _range.size());
+
+	return *this;
+}
+
+
+Base64EncoderFrame
+Base64EncodingIterator::operator* () const {
+	return encodeBlock(_range.slice(_index, _index + Base64Encoder::BlockSize), Base64Alphabet);
+}
+
+
+Base64UrlEncodingIterator&
+Base64UrlEncodingIterator::operator++ () noexcept {
+	_index = std::min(_index + Base64Encoder::BlockSize, _range.size());
+
+	return *this;
+}
+
+
+Base64EncoderFrame
+Base64UrlEncodingIterator::operator* () const {
+	return encodeBlock(_range.slice(_index, _index + Base64Encoder::BlockSize), Base64UrlAlphabet);
+}
+
+
+Base64DecodingIterator&
+Base64DecodingIterator::operator++ () noexcept {
+	_index = std::min(_index + Base64Decoder::BlockSize, _range.size());
+
+	return *this;
+}
+
+
+Base64DecoderFrame
+Base64DecodingIterator::operator* () const {
+	return decodeBlockOrEmpty(_range.slice(_index, _index + Base64Decoder::BlockSize), Base64Alphabet);
+}
+
+
+Base64UrlDecodingIterator&
+Base64UrlDecodingIterator::operator++ () noexcept {
+	_index = std::min(_index + Base64Decoder::BlockSize, _range.size());
+
+	return *this;
+}
+
+
+Base64DecoderFrame
+Base64UrlDecodingIterator::operator* () const {
+	return decodeBlockOrEmpty(_range.slice(_index, _index + Base64Decoder::BlockSize), Base64UrlAlphabet);
 }

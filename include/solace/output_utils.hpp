@@ -51,10 +51,8 @@ inline std::ostream& operator<< (std::ostream& ostr, MemoryView view) {
     }
 
     // We use custom output printing each byte as \0 bytest and \n are not printable otherwise.
-    auto i = base16Encode_begin(view);
-    auto const end = base16Encode_end(view);
-    for (; i != end; ++i) {
-        ostr << *i;
+	for (auto i : base16Encode(view)) {
+		ostr << i.view();
     }
 
     return ostr;
@@ -98,16 +96,11 @@ operator<< (std::ostream& ostr, hashing::MessageDigest const& a) {
     ostr << '[';
 
     auto const dataView = a.view();
-    for (auto i = base16Encode_begin(dataView),
-         end = base16Encode_end(dataView);
-         i != end; ++i) {
-        auto const encodedView = (*i).view();
-        ostr << "0x";
-		ostr.write(static_cast<char const*>(encodedView.dataAddress()), encodedView.size());
-    }
+	for (auto i : base16Encode(dataView)) {
+		ostr << "0x" << i.view();
+	}
 
     ostr << ']';
-
     return ostr;
 }
 

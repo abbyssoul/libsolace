@@ -10,6 +10,9 @@ Makefile
 test_package/__pycache__/*
 test_package/build/*
 
+# VS Code
+.vscode/
+
 ### C++/C ###
 # Compiled Object files
 *.slo
@@ -160,3 +163,4 @@ libsolace.creator
 libsolace.creator.user
 libsolace.files
 libsolace.includes
+.qtc_clangd/

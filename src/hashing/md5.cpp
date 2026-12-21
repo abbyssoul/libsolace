@@ -180,23 +180,26 @@ void md5_update(MD5::State& ctx, MemoryView::const_iterator input, MD5::size_typ
 }
 
 
-MD5::MD5() noexcept {
-    _state.bits[0] = 0;
-    _state.bits[1] = 0;
-
-    _state.state[0] = 0x67452301;
-    _state.state[1] = 0xEFCDAB89;
-    _state.state[2] = 0x98BADCFE;
-    _state.state[3] = 0x10325476;
+MD5::MD5() noexcept
+	: _state{
+		{0,0},
+		{0x67452301,
+		  0xEFCDAB89,
+		  0x98BADCFE,
+		  0x10325476
+		},
+		{0}
+		  }
+{
 }
 
 
-StringView MD5::getAlgorithm() const {
+StringView MD5::algorithm() const noexcept {
     return MD5_NAME;
 }
 
 
-MD5::size_type MD5::getDigestLength() const {
+MD5::size_type MD5::digestLength() const noexcept {
     return 128;
 }
 

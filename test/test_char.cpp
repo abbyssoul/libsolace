@@ -19,57 +19,93 @@
 *******************************************************************************/
 #include <solace/char.hpp>  // Class being tested.
 
+#include <solace/stringView.hpp>
+#include <solace/output_utils.hpp>
+
 #include <gtest/gtest.h>
 
 using namespace Solace;
 
 
 TEST(TestChar, testConstruction) {
-    EXPECT_TRUE(Char::max_bytes >= sizeof(uint32));
+	EXPECT_TRUE(Char::kMaxNbBytes >= sizeof(uint32));
 
-    {
-        const Char c;
-		EXPECT_EQ(0U, c.getBytesCount());
-		EXPECT_EQ(0U, c.getValue());
-    }
+	{
+		Char const c;
+		EXPECT_EQ(1U, c.bytes().size());
+		EXPECT_EQ(0U, c.codePoint());
+	}
 
-    {
-        const Char x{'c'};
-        EXPECT_EQ(1, x.getBytesCount());
-        EXPECT_EQ(static_cast<Char::value_type>('c'), x.getValue());
-    }
+	{
+		Char const x{'c'};
+		EXPECT_EQ(1U, x.bytes().size());
+		EXPECT_EQ(static_cast<Char::value_type>('c'), x.codePoint());
+	}
 
-    // FIXME(abbyssoul): make unicode work again!
-//        {
-//            byte bytes[] = {0xE3, 0x81, 0xAA};
-//            const Char u(wrapMemory(bytes, sizeof(bytes)));
-//            const char* expected = "な";
-//            EXPECT_EQ(static_cast<Char::value_type>(14909866), u.getValue());
-//            EXPECT_EQ(expected, u.c_str());
-//        }
-    {
-//            byte bytes[] = {0xA4, 0x9D, 0xE2};
-        byte bytes[] = {0xE2, 0x9D, 0xA4};
-        const Char u(wrapMemory(bytes, sizeof(bytes)));
+	{
+		auto const c = Char{StringView{"💯"}.view()};
+		EXPECT_EQ(static_cast<Char::value_type>(128175), c.codePoint());
+	}
 
-        EXPECT_EQ(static_cast<Char::size_type>(3), u.getBytesCount());
-        EXPECT_EQ(static_cast<char>(0xE2), u.c_str()[0]);
-        EXPECT_EQ(static_cast<char>(0x9D), u.c_str()[1]);
-        EXPECT_EQ(static_cast<char>(0xA4), u.c_str()[2]);
+	{
+		byte bytes[] = {0xE3, 0x81, 0xAA};
+		auto const u = Char{wrapMemory(bytes)};
 
-        // TODO(abbyssoul): Find a way to test it:
-//            const char* expect = "♡";
-//             EXPECT_EQ(expect, u.c_str());
-        // EXPECT_EQ(static_cast<Char::value_type>('\u2764'), u.getValue());
-    }
+		EXPECT_EQ(static_cast<Char::value_type>(0x306a), u.codePoint());
+		EXPECT_EQ(StringView{"な"}, StringView{u.bytes()});
+	}
+	{
+		byte bytes[] = {0xE2, 0x9D, 0xA4};
+		auto const u = Char{wrapMemory(bytes)};
+
+		auto const runeBytes = u.bytes();
+		EXPECT_EQ(static_cast<Char::size_type>(3), runeBytes.size());
+		EXPECT_EQ(static_cast<byte>(0xE2), runeBytes[0]);
+		EXPECT_EQ(static_cast<byte>(0x9D), runeBytes[1]);
+		EXPECT_EQ(static_cast<byte>(0xA4), runeBytes[2]);
+	}
 }
 
 TEST(TestChar, testAssignment) {
 }
 
 TEST(TestChar, testEquality) {
-    const Char a{'a'};
-    const Char b{'b'};
+	Char const a{'a'};
+	Char const b{'b'};
+	EXPECT_TRUE(!a.equals(b));
+}
 
-    EXPECT_TRUE(!a.equals(b));
+TEST(TestChar, unicodeUTF8) {
+	{
+		auto const c = Char{'$'};
+		EXPECT_EQ(1U, c.bytes().size());
+		EXPECT_EQ(static_cast<Char::value_type>(044), c.codePoint());
+		EXPECT_EQ(0x24, c.bytes()[0]);
+	}
+
+	{
+		auto const c = Char{StringView{"¢"}.view()};
+		EXPECT_EQ(2U, c.bytes().size());
+		EXPECT_EQ(static_cast<Char::value_type>(0242), c.codePoint());
+		EXPECT_EQ(0xC2, c.bytes()[0]);
+		EXPECT_EQ(0xA2, c.bytes()[1]);
+	}
+
+	{
+		auto const c = Char{StringView{"ह"}.view()};
+		EXPECT_EQ(3U, c.bytes().size());
+		EXPECT_EQ(static_cast<Char::value_type>(004471), c.codePoint());
+		EXPECT_EQ(0xE0, c.bytes()[0]);
+		EXPECT_EQ(0xA4, c.bytes()[1]);
+		EXPECT_EQ(0xB9, c.bytes()[2]);
+	}
+
+	{
+		auto const c = Char{StringView{"€"}.view()};
+		EXPECT_EQ(3U, c.bytes().size());
+		EXPECT_EQ(static_cast<Char::value_type>(0x20ac), c.codePoint());
+		EXPECT_EQ(0xe2, c.bytes()[0]);
+		EXPECT_EQ(0x82, c.bytes()[1]);
+		EXPECT_EQ(0xac, c.bytes()[2]);
+	}
 }

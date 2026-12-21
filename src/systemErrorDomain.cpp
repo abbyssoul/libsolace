@@ -29,7 +29,7 @@
 using namespace Solace;
 
 
-const AtomValue Solace::kSystemCatergory = atom("posix");
+const AtomValue Solace::SystemCategory = atom("posix");
 
 namespace /*anonymous*/ {
 
@@ -51,7 +51,7 @@ struct SystemErrorDomain final
 
 
 static SystemErrorDomain kSystemErrorDomain;
-static const auto rego = registerErrorDomain(kSystemCatergory, kSystemErrorDomain);
+static const auto rego = registerErrorDomain(SystemCategory, kSystemErrorDomain);
 
 }  // namespace
 

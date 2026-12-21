@@ -201,12 +201,14 @@ Sha256::Sha256() noexcept
 }
 
 
-StringView Sha256::getAlgorithm() const {
+StringView
+Sha256::algorithm() const noexcept {
     return SHA_256_NAME;
 }
 
 
-Sha256::size_type Sha256::getDigestLength() const {
+Sha256::size_type
+Sha256::digestLength() const noexcept {
     return 256;
 }
 

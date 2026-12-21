@@ -25,6 +25,7 @@
 #include "solace/memoryView.hpp"
 #include "solace/mutableMemoryView.hpp"     // read destination
 #include "solace/memoryResource.hpp"
+#include "solace/byteBuffer.hpp"
 
 #include "solace/result.hpp"
 #include "solace/error.hpp"
@@ -55,7 +56,7 @@ public:
      * Construct the byte buffer by moving content from the other buffer
      * @param other Other buffer to take over from
      */
-	/*gcc7.2 bug: constexpr*/ ByteReader(ByteReader&& other) noexcept
+	constexpr ByteReader(ByteReader&& other) noexcept
         : _position{exchange(other._position, 0)}
         , _limit{exchange(other._limit, 0)}
 		, _storage{mv(other._storage)}
@@ -68,17 +69,29 @@ public:
      * Use move constructor if you want to delegate life-time management to the instance of the reader.
      * @param other Other buffer to copy data from
      */
-	/*gcc7.2 bug: constexpr*/ ByteReader(MemoryResource& buffer) noexcept
-        : _limit{buffer.size()}
-        , _storage{buffer.view(), nullptr}
-    {
-    }
+	constexpr ByteReader(MemoryResource& buffer) noexcept
+		: _limit{buffer.size()}
+		, _storage{buffer.view(), nullptr}
+	{
+	}
+
+	/**
+	 * Construct a reader of the data held by a byte buffer.
+	 * The reader does not take ownership: the buffer must outlive the reader.
+	 * @param buffer Buffer to read data from. Only the first buffer.size() bytes can be read.
+	 */
+	template<size_t N>
+	constexpr ByteReader(ByteBuffer<N>& buffer) noexcept
+		: _limit{buffer.size()}
+		, _storage{buffer.data(), nullptr}
+	{
+	}
 
     /**
      * Construct the byte buffer from the memory buffer object
      * @param other Other buffer to copy data from
      */
-	/*gcc7.2 bug: constexpr*/ ByteReader(MemoryResource&& buffer) noexcept
+	constexpr ByteReader(MemoryResource&& buffer) noexcept
         : _limit{buffer.size()}
 		, _storage{mv(buffer)}
     {
@@ -178,7 +191,7 @@ public:
      * Set current position to the given one.
      *
      * @return Reference to this buffer for fluent interface.
-     * @note It is illigal to set position beyond the limit(), and exception will be raised in that case.
+     * @note It is illegal to set position beyond the limit(), and exception will be raised in that case.
      */
     Result<void, Error> position(size_type newPosition) noexcept;
 
@@ -186,7 +199,7 @@ public:
      * Increment current position by the given amount.
      * @param increment Amount to advance current position by.
      * @return Reference to this buffer for fluent interface.
-     * @note It is illigal to advance position beyond the limit(), and exception will be raised in that case.
+     * @note It is illegal to advance position beyond the limit(), and exception will be raised in that case.
      */
     Result<void, Error> advance(size_type increment) noexcept;
 
@@ -208,10 +221,29 @@ public:
      * @param dest Buffer to store read data into.
      * @return Nothing if successfull or an error.
      */
-    Result<void, Error>
+	auto
     read(MutableMemoryView dest) noexcept {
 		return read(dest.dataAddress(), dest.size());
     }
+
+	/**
+	 * Read as many bytes as are available, up to the capacity of the destination buffer.
+	 * The content of the destination is replaced with the bytes read.
+	 * @param dest Buffer to read into. Its size is set to the number of bytes read.
+	 * @return Number of bytes read, which is 0 if no data remains.
+	 */
+	template<size_t N>
+	Result<size_type, Error> read(ByteBuffer<N>& dest) noexcept {
+		auto result = readUpto(dest.storage().dataAddress(), dest.capacity());
+		if (!result) {
+			return result.moveError();
+		}
+
+		dest.resetSize(*result);
+
+		return result;
+	}
+
 
     Result<void, Error>
 	read(size_type offset, MutableMemoryView dest) const noexcept;
@@ -253,7 +285,10 @@ public:
     Result<void, Error>  readBE(uint64& value)noexcept;
 
 protected:
-	Result<void, Error>  read(MemoryView::MutableMemoryAddress dest, size_type count) noexcept;
+
+	Result<void, Error>  read(MemoryView::MutableMemoryAddress dest, size_type limit) noexcept;
+	/// Read min(remaining(), limit) bytes into dest. @return Number of bytes read.
+	Result<size_type, Error>  readUpto(MemoryView::MutableMemoryAddress dest, size_type limit) noexcept;
 
 protected:
 
