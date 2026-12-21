@@ -35,13 +35,16 @@ configure_file(lib${PROJECT_NAME}.pc.in lib${PROJECT_NAME}.pc @ONLY)
 # ---------------------------------
 add_subdirectory(src)
 
+# Test and example targets are EXCLUDE_FROM_ALL themselves. Their directories must not be: the Visual Studio
+# generator leaves targets of an EXCLUDE_FROM_ALL directory out of the top-level solution, so
+# `cmake --build --target test_solace` can not find them.
 if (SOLACE_BUILD_TESTS)
   enable_testing()
-  add_subdirectory(test EXCLUDE_FROM_ALL)
+  add_subdirectory(test)
 endif()
 
 if (SOLACE_BUILD_EXAMPLES)
-  add_subdirectory(examples EXCLUDE_FROM_ALL)
+  add_subdirectory(examples)
 endif()
 
 if (SOLACE_BUILD_FUZZERS)
