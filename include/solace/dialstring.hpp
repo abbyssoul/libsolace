@@ -45,7 +45,9 @@ inline constexpr AtomValue kProtocolTIPC 	= atom("tipc");
  *  - "udp:10.1.2.3:32"
  *  - "tipc:0.2.117:81"
  *  - "tcp:example.com:ssh"
- *  - "unix:/var/run/socket"
+ *  - "tcp:[::1]:443" (brackets are removed from the returned address)
+ *  - "unix:/var/run/socket" (the full remaining path may contain colons)
+ * Services are opaque names or numbers. The transport must validate its own port range.
  *  - "some_id"
  *
  */

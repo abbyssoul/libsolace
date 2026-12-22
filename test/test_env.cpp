@@ -172,3 +172,13 @@ TEST(TestProcessEnv, forEachCantMutate) {
     EXPECT_EQ(initialValue, *env.get(name));
     EXPECT_TRUE(env.unset(name).isOk());
 }
+
+TEST(Env, preservesEqualsSignsInValues) {
+	auto	   env	= Env{};
+	auto const name = randomName();
+	ASSERT_TRUE(env.set(name, "a=b=c"));
+	auto const value = env.get(name);
+	ASSERT_TRUE(value);
+	EXPECT_EQ("a=b=c", *value);
+	EXPECT_TRUE(env.unset(name));
+}

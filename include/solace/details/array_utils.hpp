@@ -23,12 +23,51 @@
 #ifndef SOLACE_DETAILS_ARRAY_UTILS_HPP
 #define SOLACE_DETAILS_ARRAY_UTILS_HPP
 
-#include "solace/libsolace_config.hpp"
-#include "solace/utils.hpp"
 #include "solace/arrayView.hpp"
+#include "solace/libsolace_config.hpp"
+#include "solace/memoryManager.hpp"
+#include "solace/posixErrorDomain.hpp"
+#include "solace/utils.hpp"
+
+#include <cstddef>
+#include <cstdint>
+#include <limits>
 
 
 namespace Solace {
+namespace details {
+
+template <typename T>
+constexpr bool
+fitsElementCount(MemoryView::size_type count) noexcept {
+	return count <= (std::numeric_limits<MemoryView::size_type>::max)() / sizeof(T);
+}
+
+template <typename T>
+bool
+validStorage(MemoryResource const& buffer, MemoryView::size_type count) noexcept {
+	auto const capacity = buffer.size() / sizeof(T);
+	auto const address	= buffer.view().dataAddress();
+	return count <= capacity &&
+		   (capacity == 0 || (address != nullptr && reinterpret_cast<std::uintptr_t>(address) % alignof(T) == 0));
+}
+
+template <typename T>
+Result<MemoryResource, Error>
+allocateStorage(MemoryManager& manager, MemoryView::size_type count) noexcept {
+	if (!fitsElementCount<T>(count)) {
+		return makeError(SystemErrors::Overflow, "element count");
+	}
+	// The heap manager uses malloc. Extended alignment requires caller-provided storage.
+	if (count != 0 && alignof(T) > alignof(std::max_align_t)) {
+		return makeError(BasicError::InvalidInput, "element alignment");
+	}
+
+	return manager.allocate(count * sizeof(T));
+}
+
+}  // namespace details
+
 
 template<typename T>
 struct ExceptionGuard {

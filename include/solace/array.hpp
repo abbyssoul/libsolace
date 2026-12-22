@@ -75,9 +75,11 @@ public:
 		, _size{exchange(rhs._size, 0)} {}
 
 	/** Contruct an array of a given size from a memory resource */
-	constexpr Array(MemoryResource&& buffer, size_type len) noexcept
+	Array(MemoryResource&& buffer, size_type len)
 		: _buffer{mv(buffer)}
-		, _size{len} {}
+		, _size{len} {
+		assertTrue(details::validStorage<T>(_buffer, len), "Invalid Array storage");
+	}
 
 
 public:
@@ -159,9 +161,13 @@ public:
 
 	Iterator end() noexcept { return view().end(); }
 
-	Array<const T> slice(size_type from, size_type to) const { return view().slice(from, to); }
+	/// Borrow a subrange. Use makeArray(manager, slice) for an independent copy.
+	ArrayView<T const> slice(size_type from, size_type to) const& { return view().slice(from, to); }
 
-	Array<T> slice(size_type from, size_type to) { return view().slice(from, to); }
+	/// Borrow a mutable subrange of this array.
+	ArrayView<T> slice(size_type from, size_type to) & { return view().slice(from, to); }
+
+	ArrayView<T const> slice(size_type, size_type) const&& = delete;
 
 	pointer data() noexcept { return view().data(); }
 
@@ -288,8 +294,12 @@ makeArray() noexcept {
 }
 
 template <typename T>
-[[nodiscard]] constexpr Result<Array<T>, Error>
+[[nodiscard]] Result<Array<T>, Error>
 makeArray(MemoryResource&& mem, typename Array<T>::size_type initialSize) noexcept {
+	// The caller has already constructed the first initialSize elements.
+	if (!details::validStorage<T>(mem, initialSize)) {
+		return makeError(BasicError::InvalidInput, "makeArray storage");
+	}
 	return {types::okTag, in_place, mv(mem), initialSize};
 }
 
@@ -303,7 +313,7 @@ template <typename T>
 [[nodiscard]]
 Result<Array<T>, Error>
 makeArray(MemoryManager& memManager, typename Array<T>::size_type initialSize) {
-	auto maybeBuffer = memManager.allocate(initialSize * sizeof(T));
+	auto maybeBuffer = details::allocateStorage<T>(memManager, initialSize);
 	if (!maybeBuffer) {
 		return maybeBuffer.moveError();
 	}
@@ -339,8 +349,11 @@ template <typename T>
 [[nodiscard]]
 Result<Array<T>, Error>
 makeArray(MemoryManager& memManager, typename Array<T>::size_type initialSize, T const* carray) {
+	if (initialSize && !carray) {
+		return makeError(BasicError::InvalidInput, "makeArray");
+	}
 	auto const arraySize   = initialSize;
-	auto	   maybeBuffer = memManager.allocate(arraySize * sizeof(T));
+	auto	   maybeBuffer = details::allocateStorage<T>(memManager, arraySize);
 	if (!maybeBuffer) {
 		return maybeBuffer.moveError();
 	}
@@ -424,7 +437,7 @@ makeArrayOf(Args&&... args) {
 	// Should be relativily safe to cast: we don't expect > 65k arguments
 	using size_type		   = typename Array<T>::size_type;
 	auto const arraySize   = narrow_cast<size_type>(sizeof...(args));
-	auto	   maybeBuffer = getSystemHeapMemoryManager().allocate(arraySize * sizeof(T));
+	auto	   maybeBuffer = details::allocateStorage<T>(getSystemHeapMemoryManager(), arraySize);
 	if (!maybeBuffer) {
 		return maybeBuffer.moveError();
 	}

@@ -637,3 +637,16 @@ TEST(TestString, test_makingJoin_str) {
 
 	EXPECT_EQ(StringLiteral{"1-! +2-! +Bingo!"}, maybeString.unwrap());
 }
+
+TEST(String, oversizedInputsAndCombinedLengthsReturnErrors) {
+	char data[65537]{};
+	std::memset(data, 'a', 65536);
+	auto const full = StringView{data, 65535};
+	EXPECT_FALSE(makeString(data));
+	EXPECT_FALSE(makeString(data, 65536));
+	EXPECT_FALSE(makeString(full, StringView{"x"}));
+	EXPECT_FALSE(makeStringJoin(',', full, StringView{"x"}));
+	EXPECT_FALSE(makeStringReplace(full, "a", "aa"));
+	EXPECT_FALSE(makeStringReplace(full, "", "a"));
+	EXPECT_FALSE(makeString(wrapMemory(data, 2), 3));
+}

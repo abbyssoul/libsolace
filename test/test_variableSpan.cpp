@@ -93,3 +93,43 @@ TEST(VariableSpan, varElementSpan) {
 		index++;
 	}
 }
+
+TEST(VariableSpan, invalidSequencesLeaveTheCursorUntouched) {
+	byte data[] = {9, 1, 0, 'a', 2, 0, 'b'};
+	auto reader = ByteReader{wrapMemory(data)};
+	ASSERT_TRUE(reader.position(1));
+	EXPECT_FALSE((makeVariableSpan<StringView, uint16, EncoderType::LittleEndian>(reader, 2)));
+	EXPECT_EQ(1U, reader.position());
+	ASSERT_TRUE(reader.limit(2));
+	EXPECT_FALSE(makeVariableSpan<StringView>(reader, 1));
+	EXPECT_FALSE(makeVariableSpan<StringView>(reader, 65536));
+	EXPECT_TRUE(makeVariableSpan<StringView>(reader, 0));
+	EXPECT_EQ(1U, reader.position());
+	auto invalid = VariableSpan<StringView>{1, reader.viewRemaining()};
+	EXPECT_ANY_THROW((void)*invalid.begin());
+}
+
+TEST(VariableSpan, checkedSpanConsumesOnlyItsOwnFields) {
+	byte data[] = {0, 0, 0, 2, 'o', 'k', 1, 0, '!', 42};
+	auto reader = ByteReader{wrapMemory(data)};
+	auto big	= makeVariableSpan<StringView, uint16, EncoderType::BigEndian>(reader, 2);
+	ASSERT_TRUE(big);
+	auto it = big.unwrap().begin();
+	EXPECT_TRUE((*it).empty());
+	EXPECT_EQ("ok", *++it);
+	EXPECT_EQ(6U, reader.position());
+	auto little = makeVariableSpan<StringView, uint16, EncoderType::LittleEndian>(reader, 1);
+	ASSERT_TRUE(little);
+	EXPECT_EQ("!", *little.unwrap().begin());
+	EXPECT_EQ(42, reader.get().unwrap());
+}
+
+TEST(VariableSpan, rejectsUnrepresentableStringLength) {
+	byte data[65536 + sizeof(uint32)]{};
+	auto writer = ByteWriter{wrapMemory(data)};
+	ASSERT_TRUE(writer.write(uint32{65536}));
+	auto reader = ByteReader{wrapMemory(data)};
+	EXPECT_FALSE((makeVariableSpan<StringView, uint32>(reader, 1)));
+	EXPECT_EQ(0U, reader.position());
+	EXPECT_TRUE((makeVariableSpan<MemoryView, uint32>(reader, 1)));
+}

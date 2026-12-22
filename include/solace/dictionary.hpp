@@ -239,6 +239,10 @@ template<typename K, typename V>
 Result<Dictionary<K, V>, Error> makeDictionary(MemoryResource&& keysMem, MemoryResource&& valuesMem) noexcept {
 	using DictT = Dictionary<K, V>;
 
+	if (!details::validStorage<typename DictT::key_type>(keysMem, 0) ||
+		!details::validStorage<typename DictT::value_type>(valuesMem, 0)) {
+		return makeError(BasicError::InvalidInput, "makeDictionary storage");
+	}
 	return makeDictionary(makeVector<typename DictT::key_type>(mv(keysMem)),
 						  makeVector<typename DictT::value_type>(mv(valuesMem)));
 }

@@ -27,12 +27,6 @@
 #include <limits>
 
 
-#define SOLACE_VERSION_MAJOR 0
-#define SOLACE_VERSION_MINOR 3
-#define SOLACE_VERSION_BUILD 1
-
-
-
 using namespace Solace;
 
 
@@ -40,9 +34,7 @@ using namespace Solace;
 
 Version
 Solace::getBuildVersion() noexcept {
-    return Version{ SOLACE_VERSION_MAJOR,
-					SOLACE_VERSION_MINOR,
-                    SOLACE_VERSION_BUILD};
+	return Version{SOLACE_VERSION_MAJOR, SOLACE_VERSION_MINOR, SOLACE_VERSION_PATCH};
 }
 
 

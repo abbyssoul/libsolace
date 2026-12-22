@@ -1,10 +1,8 @@
-# This is a template for project build automation with make.
-# The actual build system in use if CMake.
-# This file is not meant to be used directly. Please generate a working Makefile for your system via configure script:
-# ./configure [configuration options]
-
-# Project directory layout
-BUILD_DIR = build
+# Generate Makefile with ./configure. Conan and CMake must use the same configuration.
+CPPSTD ?= 17
+BUILD_TYPE = $(if $(dbg),Debug,Release)
+BUILD_DIR = build/$(BUILD_TYPE)-cxx$(CPPSTD)
+JOBS ?= $(shell nproc 2>/dev/null || echo 2)
 ANALYZE_DIR = build-analyze
 INCLUDE_DIR = include
 SRC_DIR = src
@@ -14,14 +12,9 @@ MODULE_HEADERS = ${INCLUDE_DIR}/*
 MODULE_SRC = ${SRC_DIR}/*
 MODULE_TESTS = ${TEST_DIR}/*
 
-DEP_INSTALL = conan_toolchain.cmake
-GENERATED_MAKE = $(BUILD_DIR)/CMakeFiles
-
 LIBNAME = lib$(PROJECT).a
-LIB_TAGRET = $(BUILD_DIR)/lib/$(LIBNAME)
-
 TESTNAME = test_$(PROJECT)
-TEST_TAGRET = $(BUILD_DIR)/bin/$(TESTNAME)
+TEST_TARGET = $(BUILD_DIR)/test/$(TESTNAME)
 
 DOC_DIR = docs
 DOC_TARGET_HTML = $(DOC_DIR)/html
@@ -31,102 +24,40 @@ CPPCHECK_VERSION = 2.23.0
 # Each version has its own directory, so changing the version fetches and builds it again
 CPPCHECK_DIR = tools/cppcheck-$(CPPCHECK_VERSION)
 
-ifdef sanitize
-	SANITIZE = ON
-else
-	SANITIZE = OFF
-endif
-
-ifdef dbg
-	BUILD_TYPE = Debug
-else
-	BUILD_TYPE = Release
-endif
-
-ifdef coverage
-	COVERAGE = ON
-else
-	COVERAGE = OFF
-endif
-
-ifdef profile
-    ENABLE_PROFILE = ON
-else
-    ENABLE_PROFILE = OFF
-endif
-
-ifdef pkgconfig
-	PKG_CONFIG = ON
-else 
-	PKG_CONFIG = OFF
-endif
-
+SANITIZE = $(if $(sanitize),ON,OFF)
+COVERAGE = $(if $(coverage),ON,OFF)
+ENABLE_PROFILE = $(if $(profile),ON,OFF)
+PKG_CONFIG ?= OFF
 ifdef CONAN_PROFILE
-    CONAN_INSTALL_PROFILE = --profile ${CONAN_PROFILE}
+    CONAN_INSTALL_PROFILE = --profile "$(CONAN_PROFILE)"
 endif
 
-
-# First tagret that starts not with '.'' - is a default target to run
+.PHONY: all build-config lib tests test examples doc
 all: lib
 
+# Re-resolve dependencies and options on each invocation. CMake and Ninja keep compilation incremental.
+build-config:
+	conan install . --output-folder="$(BUILD_DIR)" --build=missing $(CONAN_INSTALL_PROFILE) \
+		-s build_type=$(BUILD_TYPE) -s compiler.cppstd=$(CPPSTD) -c tools.build:jobs=$(JOBS) $(CONAN_FLAGS)
+	cmake -S . -B "$(BUILD_DIR)" -G "$(GENERATOR)" \
+		-DCMAKE_TOOLCHAIN_FILE="$(abspath $(BUILD_DIR))/conan_toolchain.cmake" \
+		-U SOLACE_VERSION -DCMAKE_CXX_STANDARD=$(CPPSTD) -DCMAKE_BUILD_TYPE=$(BUILD_TYPE) -DCMAKE_INSTALL_PREFIX="$(PREFIX)" \
+		-DPROFILE=$(ENABLE_PROFILE) -DCOVERAGE=$(COVERAGE) -DSANITIZE=$(SANITIZE) -DPKG_CONFIG=$(PKG_CONFIG)
 
-#-------------------------------------------------------------------------------
-# CMake wrapper
-#-------------------------------------------------------------------------------
-$(DEP_INSTALL):
-	mkdir -p $(BUILD_DIR)
-	conan install . --output-folder=$(BUILD_DIR) --build=missing ${CONAN_INSTALL_PROFILE}
+lib: build-config
+	cmake --build "$(BUILD_DIR)" --config $(BUILD_TYPE) --parallel $(JOBS) --target $(PROJECT)
 
-$(GENERATED_MAKE): $(DEP_INSTALL)
-	cd $(BUILD_DIR) &&  \
-	source conanbuild.sh; \
-	cmake -G ${GENERATOR} -DPROFILE=${ENABLE_PROFILE} -DCOVERAGE=${COVERAGE} -DSANITIZE=${SANITIZE} -DCMAKE_BUILD_TYPE=${BUILD_TYPE} -DPKG_CONFIG=${PKG_CONFIG} -DCMAKE_TOOLCHAIN_FILE=$(DEP_INSTALL) -DCMAKE_BUILD_TYPE=Release ..
+tests: lib
+	cmake --build "$(BUILD_DIR)" --config $(BUILD_TYPE) --parallel $(JOBS) --target $(TESTNAME)
 
-#-------------------------------------------------------------------------------
-# Build the project
-#-------------------------------------------------------------------------------
-.PHONY: $(LIB_TAGRET)
-$(LIB_TAGRET): $(GENERATED_MAKE) $(MODULE_SRC)
-	cd $(BUILD_DIR) && \
-	source conanbuild.sh; \
-	cmake --build . -j --target $(PROJECT)
-
-lib: $(LIB_TAGRET)
-
-
-#-------------------------------------------------------------------------------
-# Build unit tests
-#-------------------------------------------------------------------------------
-.PHONY: $(TEST_TAGRET)
-$(TEST_TAGRET): $(GENERATED_MAKE) $(MODULE_TESTS)
-	cd $(BUILD_DIR) && \
-	source conanbuild.sh && \
-	cmake --build . -j --target $(TESTNAME)
-
-tests: $(LIB_TAGRET) $(TEST_TAGRET)
-
-
-.PHONY: test
 test: tests
-	 ./$(TEST_TAGRET)
+	cd "$(BUILD_DIR)" && ctest -C $(BUILD_TYPE) --output-on-failure --timeout 300
 
+examples: lib
+	cmake --build "$(BUILD_DIR)" --config $(BUILD_TYPE) --parallel $(JOBS) --target examples
 
-#-------------------------------------------------------------------------------
-# Build examples
-#-------------------------------------------------------------------------------
-.PHONY: examples
-examples: $(LIB_TAGRET)
-	cd $(BUILD_DIR) && cmake --build . -j --target examples
-
-
-#-------------------------------------------------------------------------------
-# Build docxygen documentation
-#-------------------------------------------------------------------------------
-$(DOC_TARGET_HTML):
+doc:
 	doxygen $(DOC_DIR)/Doxyfile
-
-# Build project doxygen docs doxyfile.inc
-doc: $(MODULE_HEADERS) $(MODULE_SRC) $(DOC_TARGET_HTML)
 
 
 #-------------------------------------------------------------------------------
@@ -153,7 +84,7 @@ cppcheck: $(MODULE_HEADERS) $(MODULE_SRC) $(CPPCHECK_DIR)/cppcheck
 	--enable=warning,performance,portability,information,missingInclude \
 	--suppress=missingIncludeSystem --suppress=checkersReport \
 	--report-progress \
-	-I include -i test/ci ${SRC_DIR} ${TEST_DIR} examples
+	-I include -I src -i test/ci ${SRC_DIR} ${TEST_DIR} examples
 
 
 .PHONY: cpplint
@@ -177,10 +108,10 @@ codecheck: cpplint cppcheck #scan-build
 # Runtime Quality Control
 #-------------------------------------------------------------------------------
 
-valgrind-memcheck: $(TEST_TAGRET)
+valgrind-memcheck: tests
 	valgrind --tool=memcheck --trace-children=yes --track-fds=yes --redzone-size=128 --error-exitcode=3 \
 	--leak-check=full --track-origins=yes --show-reachable=yes --show-leak-kinds=all --errors-for-leak-kinds=all --partial-loads-ok=no \
-	$(TEST_TAGRET)
+	$(TEST_TARGET)
 
 
 # Plugin more valgrind checks when they are available
@@ -188,14 +119,14 @@ valgrind-memcheck: $(TEST_TAGRET)
 verify: valgrind-memcheck
 
 
-$(COVERAGE_REPORT): $(TEST_TAGRET)
+$(COVERAGE_REPORT): tests
 ifeq ($(COVERAGE), OFF)
 	$(error Coverage info generation is not configured. Run ./configure --enable-coverage to enable)
 else
-	./$(TEST_TAGRET)
+	./$(TEST_TARGET)
 
 	# capture coverage info
-	lcov --directory . --capture --output-file $@
+	lcov --directory "$(BUILD_DIR)" --capture --output-file $@
 	# filter out system and test code
 	lcov --remove coverage.info 'test/*' '/usr/*' 'external/*' --output-file $@
 endif
@@ -212,19 +143,14 @@ coverage_report: $(COVERAGE_REPORT)
 #-------------------------------------------------------------------------------
 
 .PHONY: install
-install: $(LIB_TAGRET)
-	cd $(BUILD_DIR) && cmake \
-		-DCMAKE_INSTALL_PREFIX=$(PREFIX) \
-		-DSANITIZE=${SANITIZE} \
-		..
-	#cd $(BUILD_DIR) && cmake --build . --target install --config ${BUILD_TYPE}
-	$(MAKE) -C $(BUILD_DIR) install DESTDIR=$(DESTDIR)
+install: lib
+	DESTDIR="$(DESTDIR)" cmake --install "$(BUILD_DIR)" --config $(BUILD_TYPE)
 
 
 .PHONY: uninstall
 uninstall:
-	$(RM) -f $(DESTDIR)$(PREFIX)/lib/$(LIBNAME)
-	$(RM) -rf $(DESTDIR)$(PREFIX)/include/$(PROJECT)
+	test -f "$(BUILD_DIR)/install_manifest.txt"
+	while IFS= read -r file || [ -n "$$file" ]; do $(RM) "$(DESTDIR)$$file"; done < "$(BUILD_DIR)/install_manifest.txt"
 
 
 #-------------------------------------------------------------------------------

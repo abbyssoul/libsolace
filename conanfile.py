@@ -94,6 +94,7 @@ class LibsolaceConan(ConanFile):
 
     def generate(self):
         tc = CMakeToolchain(self)
+        tc.variables["SOLACE_VERSION"] = str(self.version)
         tc.cache_variables["PKG_CONFIG"] = False
         tc.cache_variables["SOLACE_BUILD_TESTS"] = self._with_tests
         tc.cache_variables["SOLACE_BUILD_EXAMPLES"] = False

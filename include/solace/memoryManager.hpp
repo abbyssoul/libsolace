@@ -61,14 +61,12 @@ public:
      */
     explicit MemoryManager(size_type allowedCapacity);
 
-    MemoryManager(MemoryManager&&) noexcept = default;
-    MemoryManager& operator= (MemoryManager&& rhs) noexcept {
-        return swap(rhs);
-    }
+	// Resources retain a pointer to this manager's disposer. Keep its address stable
+	// until the last release and serialize all access, including resource disposal.
+	MemoryManager(MemoryManager&&)			   = delete;
+	MemoryManager& operator= (MemoryManager&&) = delete;
 
-    MemoryManager& swap(MemoryManager& rhs) noexcept;
-
-    /**
+	/**
      * Check if this memory manager has no allocated memory.
      * @return True if no memory is allocated by this manager.
      */
@@ -180,10 +178,6 @@ private:
 
 };
 
-
-inline void swap(MemoryManager& lhs, MemoryManager& rhs) noexcept {
-    lhs.swap(rhs);
-}
 
 /**
  * Return global system memory manager.

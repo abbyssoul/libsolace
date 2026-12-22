@@ -258,3 +258,27 @@ TEST(TestByteWriter, writeLittleEndian) {
         EXPECT_EQ(static_cast<byte>(0x84), bytes[7]);
     }
 }
+
+
+TEST(ByteWriter, limitPreservesCursorInvariant) {
+	byte data[8]{};
+	auto cursor = ByteWriter{wrapMemory(data)};
+	ASSERT_TRUE(cursor.position(6));
+	EXPECT_FALSE(cursor.limit(4));
+	EXPECT_FALSE(cursor.limit(9));
+	EXPECT_EQ(6U, cursor.position());
+	EXPECT_EQ(8U, cursor.limit());
+	EXPECT_EQ(2U, cursor.remaining());
+	ASSERT_TRUE(cursor.limit(6));
+	EXPECT_EQ(0U, cursor.remaining());
+	EXPECT_FALSE(cursor.advance(1));
+	ASSERT_TRUE(cursor.limit(7));
+	auto moved = mv(cursor);
+	EXPECT_EQ(0U, cursor.remaining());
+	EXPECT_LE(cursor.limit(), cursor.capacity());
+	EXPECT_EQ(1U, moved.remaining());
+	ASSERT_TRUE(moved.advance(1));
+	EXPECT_FALSE(moved.limit(6));
+	EXPECT_EQ(moved.position(), moved.limit());
+	EXPECT_LE(moved.limit(), moved.capacity());
+}

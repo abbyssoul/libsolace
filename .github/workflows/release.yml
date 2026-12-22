@@ -37,7 +37,7 @@ jobs:
         with:
           python-version: '3.12'
 
-      - run: python -m pip install --upgrade conan
+      - run: python -m pip install conan==2.34.0
       - run: conan profile detect --force
 
       - name: Build, test and package
@@ -82,7 +82,7 @@ jobs:
         with:
           python-version: '3.12'
 
-      - run: python -m pip install --upgrade conan
+      - run: python -m pip install conan==2.34.0
       - run: conan profile detect --force
 
       - name: Branch from master

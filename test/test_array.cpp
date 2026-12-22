@@ -822,3 +822,66 @@ const int   TestArray::NonPodStruct::IVALUE_DEFAULT = -123;
 const char  TestArray::NonPodStruct::STR_DEFAULT[] = "test_value";
 
 int TestArray::NonPodStruct::TotalCount = 0;
+
+namespace {
+
+template <typename T, typename = void>
+struct CanSlice : std::false_type {};
+
+template <typename T>
+struct CanSlice<T, std::void_t<decltype(std::declval<T>().slice(0, 1))>> : std::true_type {};
+
+static_assert(!CanSlice<Array<int>&&>::value);
+static_assert(!CanSlice<Array<int> const&&>::value);
+
+}  // namespace
+
+TEST(Array, slicesBorrowOwnerAndPreserveConstness) {
+	auto owner = makeArrayOf<int>(3, 4, 5).moveResult();
+	auto part  = owner.slice(1, 3);
+	static_assert(std::is_same_v<decltype(part), ArrayView<int>>);
+	auto const& source	 = owner;
+	auto		readOnly = source.slice(1, 3);
+	static_assert(std::is_same_v<decltype(readOnly), ArrayView<int const>>);
+	ASSERT_EQ(2U, part.size());
+	part[0] = 9;
+	EXPECT_EQ(9, owner[1]);
+	EXPECT_EQ(9, readOnly[0]);
+	auto copy = makeArray(readOnly).moveResult();
+	part[0]	  = 10;
+	EXPECT_EQ(9, copy[0]);
+}
+
+TEST(Array, validatesElementCountBeforeAllocation) {
+	auto		   manager	= MemoryManager{32};
+	constexpr auto MaxCount = (std::numeric_limits<MemoryView::size_type>::max)() / sizeof(uint32);
+	EXPECT_TRUE(makeArray<uint32>(manager, 0));
+	auto largest = makeArray<uint32>(manager, MaxCount);
+	ASSERT_FALSE(largest);
+	EXPECT_EQ(static_cast<int>(GenericError::NOMEM), largest.getError().value());
+	auto overflow = makeArray<uint32>(manager, MaxCount + 1);
+	ASSERT_FALSE(overflow);
+	EXPECT_EQ(static_cast<int>(SystemErrors::Overflow), overflow.getError().value());
+	uint32 value{};
+	EXPECT_FALSE(makeArray(manager, MaxCount + 2, &value));
+	EXPECT_TRUE(manager.empty());
+}
+
+TEST(Array, validatesStorageBeforeTakingOwnership) {
+	alignas(uint32) byte buffer[sizeof(uint32) + 1]{};
+	auto				 shortBuffer = MemoryResource{wrapMemory(buffer, sizeof(uint32) - 1)};
+	EXPECT_FALSE(makeArray<uint32>(mv(shortBuffer), 1));
+	EXPECT_EQ(sizeof(uint32) - 1, shortBuffer.size());
+	auto unaligned = MemoryResource{wrapMemory(buffer + 1, sizeof(uint32))};
+	EXPECT_FALSE(makeArray<uint32>(mv(unaligned), 1));
+	EXPECT_EQ(sizeof(uint32), unaligned.size());
+
+	struct alignas(2 * alignof(std::max_align_t)) Wide {
+		int value;
+	};
+	EXPECT_FALSE(makeArray<Wide>(1));
+	Wide items[] = {{12}};
+	auto adopted = makeArray<Wide>(wrapMemory(items), 1);
+	ASSERT_TRUE(adopted);
+	EXPECT_EQ(12, (*adopted)[0].value);
+}

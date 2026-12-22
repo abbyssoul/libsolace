@@ -14,7 +14,7 @@ pkgconfig=false
 generator=Ninja
 
 # Figure out project name:
-project_name=$(basename $DIR)
+project_name=$(basename "$DIR")
 if [ -f "PROJECT.name" ]; then
     project_name="$(cat 'PROJECT.name')"
 else
@@ -25,20 +25,20 @@ fi
 for arg in "$@"; do
     case "$arg" in
     --prefix=*)
-        prefix=`echo $arg | sed 's/--prefix=//'`
+        prefix="${arg#*=}"
         ;;
 
     --conan-profile=*)
-        conan_profile=`echo $arg | sed 's/--conan-profile=//'`
+        conan_profile="${arg#*=}"
         # Check selected profile actually exist:
-        if ! $(conan profile list | grep -q $conan_profile); then
+        if ! conan profile path "$conan_profile" >/dev/null 2>&1; then
             echo "Error: selected conan profile '$conan_profile' does not exist. valid local profiles are:" 1>&2;
             conan profile list 1>&2;
             exit 1
         fi
         ;;
     --generator=*)
-        generator=`echo $arg | sed 's/--generator=//'`
+        generator="${arg#*=}"
         ;;
 
     --enable-debug )
@@ -66,14 +66,14 @@ for arg in "$@"; do
         profile=true
         ;;
     --disable-profile )
-        profile=true
+        profile=false
         ;;
 
     --enable-pkgconfig )
         pkgconfig=true
         ;;
     --disable-pkgconfig )
-        pkgconfig=true
+        pkgconfig=false
         ;;
 
     --help)

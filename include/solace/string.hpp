@@ -23,11 +23,14 @@
 #define SOLACE_STRING_HPP
 
 
-#include "solace/stringView.hpp"
-#include "solace/memoryResource.hpp"
-#include "solace/memoryManager.hpp"
 #include "solace/arrayView.hpp"
 #include "solace/byteWriter.hpp"
+#include "solace/memoryManager.hpp"
+#include "solace/memoryResource.hpp"
+#include "solace/posixErrorDomain.hpp"
+#include "solace/stringView.hpp"
+
+#include <cstring>
 
 
 namespace Solace {
@@ -450,16 +453,20 @@ Result<String, Error> makeString(StringView view);
 
 
 //!< Construct a string from a raw null-terminated (C-style) string.
-[[nodiscard]] inline auto makeString(const char* data) {
-	return makeString(StringView{data});
+[[nodiscard]] inline Result<String, Error>
+makeString(char const* data, MemoryView::size_type dataLength) {
+	auto view = makeStringView(data, dataLength);
+	if (!view) {
+		return view.moveError();
+	}
+	return makeString(*view);
 }
 
-//!< Construct a string from a raw byte buffer of a given size
-[[nodiscard]] inline auto makeString(const char* data, String::size_type dataLength)  {
-	return makeString(StringView{data, dataLength});
+[[nodiscard]] inline Result<String, Error>
+makeString(char const* data) {
+	return makeString(data, data ? std::strlen(data) : 0);
 }
 
-//!< Construct the string from std::string - STD compatibility method
 // TODO(one day): String makeString(std::string const& buffer);
 
 //!< Copy string content from another string.
@@ -479,8 +486,11 @@ inline String* ctor(String& location, String&& s) {
 
 
 inline Result<String, Error>
-makeString(MemoryResource&& mem, String::size_type size) noexcept {
-	return {types::okTag, in_place, mv(mem), size};
+makeString(MemoryResource&& mem, MemoryView::size_type size) noexcept {
+	if (size > StringView::MaxSize || size > mem.size()) {
+		return makeError(SystemErrors::Overflow, "makeString");
+	}
+	return {types::okTag, in_place, mv(mem), narrow_cast<String::size_type>(size)};
 }
 
 inline constexpr
@@ -503,14 +513,9 @@ StringView::size_type totalSize(StringLiteral arg) noexcept {
     return arg.size();
 }
 
-inline
-StringView::size_type totalSize(const char* arg) noexcept {
-    return totalSize(StringView{arg});
-}
-
-template<size_t N>
-StringView::size_type totalSize(char const (&)[N]) noexcept {
-    return N;
+inline MemoryView::size_type
+totalSize(char const* arg) noexcept {
+	return arg ? std::strlen(arg) : 0;
 }
 
 
@@ -519,9 +524,10 @@ StringView::size_type totalSize(String const& arg) noexcept {
     return arg.size();
 }
 
-template<typename...Args>
-StringView::size_type totalSize(Args&&... args) noexcept {
-	return (totalSize(args) + ...);
+template <typename... Args>
+MemoryView::size_type
+totalSize(Args&&... args) noexcept {
+	return (MemoryView::size_type{0} + ... + totalSize(args));
 }
 
 inline
@@ -552,36 +558,30 @@ bool writeAllArgs(ByteWriter& dest, Args&&...args) {
  * @param str A string to append to this string.
  * @return A string that is a result of concatenation of this and a given string.
  */
-template<typename... StringViews>
-Result<String, Error> makeString(StringView lhs, StringView rhs, StringViews&&... args) noexcept {
+template <typename... StringViews>
+Result<String, Error>
+makeString(StringView lhs, StringView rhs, StringViews&&... args) noexcept {
 	auto const totalStrLen = totalSize(lhs, rhs, fwd<StringViews>(args)...);
-	auto maybeBuffer = getSystemHeapMemoryManager().allocate(totalStrLen * sizeof(StringView::value_type));
+	if (totalStrLen > StringView::MaxSize) {
+		return makeError(SystemErrors::Overflow, "string length");
+	}
+	auto maybeBuffer = getSystemHeapMemoryManager().allocate(totalStrLen);
 	if (!maybeBuffer) {
 		return maybeBuffer.moveError();
 	}
 
 	auto writer = ByteWriter{maybeBuffer.unwrap().view()};
-    // Copy string view content into a new buffer
-    // FIXME: WriteAllArgs returns Result<> thus makeString should return -> Result<String, Error>
-	/*auto r = */writeAllArgs(writer, lhs, rhs, fwd<StringViews>(args)...);
+	if (!writeAllArgs(writer, lhs, rhs, fwd<StringViews>(args)...)) {
+		return makeError(SystemErrors::Overflow, "makeString");
+	}
 
 	return makeString(maybeBuffer.moveResult(), totalStrLen);
 }
 
-template<typename... StringViews>
-Result<String, Error> makeString(StringView::value_type lhs, StringView rhs, StringViews&&... args) {
-	auto const totalStrLen = totalSize(lhs, rhs, fwd<StringViews>(args)...);
-	auto maybeBuffer = getSystemHeapMemoryManager().allocate(totalStrLen * sizeof(StringView::value_type));
-	if (!maybeBuffer) {
-		return maybeBuffer.moveError();
-	}
-
-	auto writer = ByteWriter{maybeBuffer.unwrap().view()};
-	// Copy string view content into a new buffer
-    // FIXME: WriteAllArgs returns Result<> thus makeString should return -> Result<String, Error>
-	/*auto r = */writeAllArgs(writer, lhs, rhs, fwd<StringViews>(args)...);
-
-	return makeString(maybeBuffer.moveResult(), totalStrLen);
+template <typename... StringViews>
+Result<String, Error>
+makeString(StringView::value_type lhs, StringView rhs, StringViews&&... args) {
+	return makeString(StringView{&lhs, 1}, rhs, fwd<StringViews>(args)...);
 }
 
 
@@ -742,12 +742,15 @@ Result<void, Error> writeJointArgs(ByteWriter& dest, StringView::value_type by, 
 }
 
 
-
-template<typename...Args>
-Result<String, Error> makeStringJoin(StringView by, Args&&... args) {
+template <typename... Args>
+Result<String, Error>
+makeStringJoin(StringView by, Args&&... args) {
 	auto const len = totalSize(fwd<Args>(args)...);
-    auto const totalStrLen = narrow_cast<StringView::size_type>(totalSize(by) * (sizeof...(args) - 1) + len);
-	auto maybeBuffer = getSystemHeapMemoryManager().allocate(totalStrLen * sizeof(StringView::value_type));
+	auto const totalStrLen = totalSize(by) * (sizeof...(args) - 1) + len;
+	if (totalStrLen > StringView::MaxSize) {
+		return makeError(SystemErrors::Overflow, "string length");
+	}
+	auto maybeBuffer = getSystemHeapMemoryManager().allocate(totalStrLen);
 	if (!maybeBuffer) {
 		return maybeBuffer.moveError();
 	}
@@ -763,25 +766,10 @@ Result<String, Error> makeStringJoin(StringView by, Args&&... args) {
 	return makeString(maybeBuffer.moveResult(), totalStrLen);
 }
 
-template<typename...Args>
-Result<String, Error> makeStringJoin(StringView::value_type by, Args&&... args) {
-	auto const len = totalSize(fwd<Args>(args)...);
-    auto const totalStrLen = narrow_cast<StringView::size_type>(totalSize(by) * (sizeof...(args) - 1) + len);
-	auto maybeBuffer = getSystemHeapMemoryManager().allocate(totalStrLen * sizeof(StringView::value_type));
-	if (!maybeBuffer) {
-		return maybeBuffer.moveError();
-	}
-
-	auto writer = ByteWriter{maybeBuffer.unwrap().view()};
-
-    // Copy string view content into a new buffer
-    // FIXME: writeJointArgs returns Result<> thus makeString should return -> Result<String, Error>
-	auto res = writeJointArgs(writer, by, fwd<Args>(args)...);
-	if (!res) {
-		return res.moveError();
-	}
-
-	return makeString(maybeBuffer.moveResult(), totalStrLen);
+template <typename... Args>
+Result<String, Error>
+makeStringJoin(StringView::value_type by, Args&&... args) {
+	return makeStringJoin(StringView{&by, 1}, fwd<Args>(args)...);
 }
 
 

@@ -21,9 +21,10 @@
 #ifndef SOLACE_VARIABLESPAN_HPP
 #define SOLACE_VARIABLESPAN_HPP
 
-#include "solace/types.hpp"
-#include "solace/memoryView.hpp"
 #include "solace/byteReader.hpp"
+#include "solace/memoryView.hpp"
+#include "solace/posixErrorDomain.hpp"
+#include "solace/types.hpp"
 
 
 namespace Solace {
@@ -34,41 +35,41 @@ enum class EncoderType {
 	BigEndian
 };
 
-template<typename DatumSizeType, EncoderType E>
-struct TypedChunkReader;
-
-
-template<typename DatumSizeType, EncoderType E>
+template <typename DatumSizeType, EncoderType E>
 struct TypedChunkReader {
-	static MemoryView readChunk(MemoryView src, DatumSizeType& chunkSize) {
-		ByteReader reader{src};
-		reader.read(&chunkSize);
+	static_assert(std::is_unsigned_v<DatumSizeType>, "Chunk lengths must be unsigned");
 
+	/// Read the prefix and verify that the payload fits before returning its length.
+	static Result<DatumSizeType, Error> readSize(ByteReader& reader) noexcept {
+		DatumSizeType size{};
+		auto		  result = [&]() {
+			if constexpr (E == EncoderType::LittleEndian) {
+				return reader.readLE(size);
+			} else if constexpr (E == EncoderType::BigEndian) {
+				return reader.readBE(size);
+			} else {
+				return reader.read(&size);
+			}
+		}();
+		if (!result) {
+			return result.moveError();
+		}
+		if (size > reader.remaining()) {
+			return makeError(SystemErrors::Overflow, "VariableSpan element");
+		}
+
+		return Ok(size);
+	}
+
+	/// Return the bytes following a prevalidated prefix, including the current payload.
+	static MemoryView readChunk(MemoryView src, DatumSizeType& chunkSize) {
+		auto	   reader = ByteReader{src};
+		auto const size	  = readSize(reader);
+		assertTrue(size.isOk(), "Invalid VariableSpan data");
+		chunkSize = *size;
 		return reader.viewRemaining();
 	}
 };
-
-
-template<typename DatumSizeType>
-struct TypedChunkReader<DatumSizeType, EncoderType::BigEndian> {
-	static MemoryView readChunk(MemoryView src, DatumSizeType& chunkSize) {
-		ByteReader reader{src};
-		reader.readBE(chunkSize);
-
-		return reader.viewRemaining();
-	}
-};
-
-template<typename DatumSizeType>
-struct TypedChunkReader<DatumSizeType, EncoderType::LittleEndian> {
-	static MemoryView readChunk(MemoryView src, DatumSizeType& chunkSize) {
-		ByteReader reader{src};
-		reader.readLE(chunkSize);
-
-		return reader.viewRemaining();
-	}
-};
-
 
 
 template<typename T,
@@ -99,9 +100,8 @@ struct VariableSpan {
 		constexpr Iterator(Iterator&& rhs) noexcept = default;
 
 		Iterator& operator= (Iterator const& rhs) noexcept = default;
-		Iterator& operator= (Iterator&& rhs) noexcept {
-			return swap(rhs);
-		}
+		/// Transfer the current position in the borrowed sequence.
+		Iterator& operator= (Iterator&& rhs) noexcept	   = default;
 
 		constexpr bool operator!= (Iterator const& other) const noexcept {
 			return !(operator==(other));
@@ -141,14 +141,15 @@ struct VariableSpan {
 		}
 
 	private:
-		size_type	_nElements;
+		size_type	_nElements{};
 		MemoryView	_data;
 	};
 
-	using const_iterator = Iterator const;
+	using const_iterator = Iterator;
 
 	constexpr VariableSpan() noexcept = default;
 
+	/// Borrow a prevalidated sequence. Use makeVariableSpan for unchecked input.
 	VariableSpan(size_type nElements, MemoryView data) noexcept
 		: _nElements{nElements}
 		, _data{mv(data)}
@@ -190,13 +191,46 @@ struct VariableSpan {
 private:
 
 	/// Number of elements in the span
-	size_type	_nElements;
+	size_type _nElements{};
 
 	/// Start of the data
 	MemoryView	_data;
 
 };
 
+
+/// Validate length prefixes and payload bounds before committing any bytes to the caller's cursor.
+/// The span borrows the reader's storage. Element-specific content validation belongs to the caller.
+template <typename T, typename DatumSizeType = uint16, EncoderType E = EncoderType::Natural>
+[[nodiscard]] Result<VariableSpan<T, DatumSizeType, E>, Error>
+makeVariableSpan(ByteReader& reader, MemoryView::size_type count) noexcept {
+	using Span = VariableSpan<T, DatumSizeType, E>;
+	if (count > (std::numeric_limits<typename Span::size_type>::max)()) {
+		return makeError(SystemErrors::Overflow, "VariableSpan count");
+	}
+
+	auto probe = ByteReader{reader.viewRemaining()};
+	for (MemoryView::size_type i = 0; i < count; ++i) {
+		auto size = TypedChunkReader<DatumSizeType, E>::readSize(probe);
+		if (!size) {
+			return size.moveError();
+		}
+		if constexpr (std::is_same_v<T, StringView> && sizeof(DatumSizeType) > sizeof(StringView::size_type)) {
+			if (*size > StringView::MaxSize) {
+				return makeError(SystemErrors::Overflow, "VariableSpan string");
+			}
+		}
+		if (auto skipped = probe.advance(*size); !skipped) {
+			return skipped.moveError();
+		}
+	}
+
+	auto data = reader.readExact(probe.position());
+	if (!data) {
+		return data.moveError();
+	}
+	return {types::okTag, in_place, narrow_cast<typename Span::size_type>(count), data.unwrap().viewRemaining()};
+}
 
 
 }  // namespace Solace

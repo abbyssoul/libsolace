@@ -44,17 +44,6 @@ MemoryManager::MemoryManager(size_type allowedCapacity)
 }
 
 
-MemoryManager& MemoryManager::swap(MemoryManager& rhs) noexcept {
-    using std::swap;
-
-    swap(_capacity, rhs._capacity);
-    swap(_size, rhs._size);
-    swap(_isLocked, rhs._isLocked);
-
-    return (*this);
-}
-
-
 #if defined(SOLACE_PLATFORM_WIN)
 
 namespace /* anonymous */ {

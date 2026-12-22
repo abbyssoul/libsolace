@@ -18,6 +18,7 @@
  *	@brief		Implementation of string view class.
  ******************************************************************************/
 #include "solace/stringView.hpp"
+#include "solace/posixErrorDomain.hpp"
 
 #include <cstring>      // strlen, memcmp, memchr
 #include <algorithm>    // std::min
@@ -26,12 +27,39 @@
 using namespace Solace;
 
 
-StringView::StringView(const char* data) noexcept
-    : StringView((data != nullptr)
-               ? narrow_cast<size_type>(std::strlen(data))
-               : 0,
-               data)
-{
+StringView::StringView(char const* data)
+	: StringView{data, data ? std::strlen(data) : 0} {}
+
+
+Result<StringView, Error>
+Solace::makeStringView(char const* data, MemoryView::size_type count) noexcept {
+	if (count > StringView::MaxSize) {
+		return makeError(SystemErrors::Overflow, "makeStringView");
+	}
+	if (!data && count) {
+		return makeError(BasicError::InvalidInput, "makeStringView");
+	}
+
+	return Ok(StringView{data, count});
+}
+
+
+Result<StringView, Error>
+Solace::makeStringView(MemoryView data) noexcept {
+	return makeStringView(static_cast<char const*>(data.dataAddress()), data.size());
+}
+
+
+Result<StringView, Error>
+Solace::makeStringView(char const* data) noexcept {
+	return makeStringView(data, data ? std::strlen(data) : 0);
+}
+
+
+bool
+StringView::equalsCString(char const* data) const noexcept {
+	auto const view = makeStringView(data);
+	return view && equals(*view);
 }
 
 

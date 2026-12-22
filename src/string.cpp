@@ -75,9 +75,12 @@ Solace::makeStringReplace(StringView str, String::value_type what, String::value
 Result<String, Error> Solace::makeStringReplace(StringView str, StringView what, StringView by) {
     auto const srcStrLen = str.size();
     auto const delimLength = what.size();
-    StringView::size_type delimCount = 0;
+	if (what.empty()) {
+		return makeError(BasicError::InvalidInput, "makeStringReplace");
+	}
+	MemoryView::size_type delimCount = 0;
 
-    for (StringView::size_type i = 0; i < srcStrLen && i + delimLength <= srcStrLen; ++i) {
+	for (StringView::size_type i = 0; i < srcStrLen && i + delimLength <= srcStrLen; ++i) {
         if (what.equals(str.substring(i, i + delimLength))) {
             delimCount += 1;
             i += delimLength - 1;
@@ -86,10 +89,15 @@ Result<String, Error> Solace::makeStringReplace(StringView str, StringView what,
 
     auto const byLen = by.size();
 
-    // Note:  srcStrLen >= delimLength*delimCount. Thus this should not overflow.
-    auto const newStrLen = narrow_cast<StringView::size_type>(srcStrLen + byLen * delimCount - delimLength*delimCount);
-
-	auto maybeBuffer = getSystemHeapMemoryManager().allocate(newStrLen * sizeof(StringView::value_type));
+	auto const length = srcStrLen - delimLength * delimCount + byLen * delimCount;
+	if (length > StringView::MaxSize) {
+		return makeError(SystemErrors::Overflow, "makeStringReplace");
+	}
+	auto const newStrLen   = narrow_cast<StringView::size_type>(length);
+	auto	   maybeBuffer = getSystemHeapMemoryManager().allocate(newStrLen);
+	if (!maybeBuffer) {
+		return maybeBuffer.moveError();
+	}
 	auto writer = ByteWriter{maybeBuffer.unwrap().view()};
 
     StringView::size_type from = 0;
@@ -181,10 +189,17 @@ String::trim() const noexcept {
 /** Return jointed string from the given collection */
 Result<String, Error>
 Solace::makeStringJoin(StringView by, ArrayView<const String> list) {
-    auto totalStrLen = narrow_cast<StringView::size_type>(by.size() * (list.size() - 1));
-    for (auto const& i : list) {
-        totalStrLen += i.size();
-    }
+	MemoryView::size_type length = 0;
+	for (auto const& item : list) {
+		length += item.size();
+		if (&item != list.begin()) {
+			length += by.size();
+		}
+		if (length > StringView::MaxSize) {
+			return makeError(SystemErrors::Overflow, "makeStringJoin");
+		}
+	}
+	auto const totalStrLen = narrow_cast<StringView::size_type>(length);
 
 	auto maybeBuffer = getSystemHeapMemoryManager().allocate(totalStrLen * sizeof(StringView::value_type));
 	if (!maybeBuffer) {

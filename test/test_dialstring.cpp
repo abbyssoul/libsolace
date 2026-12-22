@@ -87,3 +87,21 @@ TEST(TestDialString, parsingNonAtomProtocolIsError) {
 	auto res = tryParseDialString("somelongvalue:87212");
 	ASSERT_TRUE(res.isError());
 }
+
+TEST(TestDialString, rejectsExtraFieldsAndMalformedBrackets) {
+	for (auto const* input : {"tcp:host:80:extra", "tcp:host:80:", "tcp:::1:80", "tcp:[::1", "tcp:[]:80",
+							  "tcp:[::1]tail:80", "tcp:host]:80"}) {
+		EXPECT_FALSE(tryParseDialString(input)) << input;
+	}
+}
+
+TEST(TestDialString, preservesEmbeddedColons) {
+	auto const tcp = tryParseDialString("tcp:[2001:db8::1]:443");
+	ASSERT_TRUE(tcp);
+	EXPECT_EQ("2001:db8::1", (*tcp).address);
+	EXPECT_EQ("443", (*tcp).service);
+	auto const local = tryParseDialString("unix:/tmp/dir:socket");
+	ASSERT_TRUE(local);
+	EXPECT_EQ("/tmp/dir:socket", (*local).address);
+	EXPECT_TRUE((*local).service.empty());
+}

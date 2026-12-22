@@ -14,7 +14,7 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
-      - run: python -m pip install --upgrade cpplint conan
+      - run: python -m pip install cpplint==1.6.1 conan==2.34.0
       - run: conan profile detect --force
 
       - name: configure
@@ -32,3 +32,28 @@ jobs:
 
       - name: Cppcheck
         run: make cppcheck
+
+  documentation:
+    runs-on: ubuntu-24.04
+    if: github.event_name == 'pull_request'
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - run: sudo apt-get update && sudo apt-get install -y doxygen graphviz
+      - name: Compare documentation warnings with the base revision
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          mkdir "$RUNNER_TEMP/base"
+          git archive "$BASE_SHA" include docs/Doxyfile | tar -x -C "$RUNNER_TEMP/base"
+          (cd "$RUNNER_TEMP/base" && doxygen docs/Doxyfile) 2> "$RUNNER_TEMP/base.log"
+          ./configure
+          make doc 2> "$RUNNER_TEMP/current.log"
+          test -s docs/html/index.html
+          for rev in base current; do
+            sed -nE 's@^.*include/solace/([^:]+):[0-9]+: warning: @\1 @p' "$RUNNER_TEMP/$rev.log" |
+              LC_ALL=C sort > "$RUNNER_TEMP/$rev.warnings"
+          done
+          LC_ALL=C comm -13 "$RUNNER_TEMP/base.warnings" "$RUNNER_TEMP/current.warnings" | tee "$RUNNER_TEMP/new"
+          test ! -s "$RUNNER_TEMP/new"

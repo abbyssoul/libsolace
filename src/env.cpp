@@ -124,19 +124,18 @@ Env::Var
 Env::Iterator::operator-> () const {
 	assertIndexInRange(_index, _size, "iterator->");
 
-    Env::Var var;
-    StringView{environ[_index]}
-		.split(StringLiteral{"="}, [&var](StringView v, StringView::size_type i, StringView::size_type) noexcept {
-            if (i == 0) {
-               var.name = v;
-            } else if (i == 1) {
-               var.value = v;
-            }
+	auto	   var		 = Env::Var{};
+	auto const entry	 = environ[_index];
+	auto const delimiter = std::strchr(entry, '=');
+	if (delimiter) {
+		auto const name	 = makeStringView(entry, static_cast<MemoryView::size_type>(delimiter - entry));
+		auto const value = makeStringView(delimiter + 1);
+		if (name && value) {
+			var = {*name, *value};
+		}
+	}
 
-            ++i;
-        });
-
-    return var;
+	return var;
 }
 
 

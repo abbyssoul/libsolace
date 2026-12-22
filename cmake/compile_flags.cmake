@@ -108,7 +108,7 @@ endif (WITH_VTABLE_VERIFY)
 # ---------------------------------
 # Release Optimization flags
 # ---------------------------------
-set(CMAKE_CXX_FLAGS_RELEASE "${CMAKE_CXX_FLAGS_RELEASE} -Ofast -D NDEBUG")
+# Keep the toolchain Release optimization and standard floating-point semantics.
 
 if("${CMAKE_CXX_COMPILER_ID}" STREQUAL "GNU" AND NOT "MINGW")
     # Gold linker is deprecated and no longer shipped by recent binutils: use it only when available.

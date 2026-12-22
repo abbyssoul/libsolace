@@ -64,7 +64,9 @@ Optional<ErrorDomain&> findErrorDomain(AtomValue categoryId) noexcept;
  * Register Error domain
  * @param categoryId Atom value of a error category
  * @param domain Error domain to be associated with the category
- * @return Registration id
+ * Complete registration before concurrent lookup. The domain must outlive all lookups.
+ * @return Stable one-based ID for this category and object, including repeated registration.
+ * Returns zero for a conflicting object or when all 128 slots are occupied.
  */
 uint32 registerErrorDomain(AtomValue categoryId, ErrorDomain& domain) noexcept;
 

@@ -529,3 +529,25 @@ TEST(TestStringView, searchFindsEveryOccurrence) {
 	EXPECT_EQ(0, source.indexOf('a').get());
 	EXPECT_EQ(3, source.indexOf('a', 1).get());
 }
+
+TEST(StringView, checkedExternalLengthsNeverWrap) {
+	char data[65538]{};
+	std::memset(data, 'a', 65535);
+	auto max = makeStringView(data);
+	ASSERT_TRUE(max);
+	EXPECT_EQ(65535U, max.unwrap().size());
+	EXPECT_TRUE(makeStringView(wrapMemory(data, 65535)));
+	EXPECT_TRUE(makeStringView(nullptr, 0));
+	EXPECT_FALSE(makeStringView(nullptr, 1));
+	for (MemoryView::size_type count : {65536U, 65537U}) {
+		data[count - 1]	  = 'b';
+		auto const memory = wrapMemory(data, count);
+		EXPECT_FALSE(makeStringView(data));
+		EXPECT_FALSE(makeStringView(data, count));
+		EXPECT_FALSE(makeStringView(memory));
+		EXPECT_THROW((void)StringView{data}, Exception);
+		EXPECT_THROW((void)StringView(data, count), Exception);
+		EXPECT_THROW((void)StringView{memory}, Exception);
+		EXPECT_FALSE(StringView{} == data);
+	}
+}

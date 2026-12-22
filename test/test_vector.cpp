@@ -531,3 +531,23 @@ TEST(TestVector, toArray) {
     // Important to make sure all the instances has been correctly destructed after scope exit
     ASSERT_EQ(0, SometimesConstructable::InstanceCount);
 }
+
+TEST(Vector, rejectsOverflowAndMisalignedCapacityEvenWhenEmpty) {
+	auto		   manager	= MemoryManager{32};
+	constexpr auto MaxCount = (std::numeric_limits<MemoryView::size_type>::max)() / sizeof(uint32);
+	EXPECT_TRUE(makeVector<uint32>(manager, 0));
+	EXPECT_FALSE(makeVector<uint32>(manager, MaxCount));
+	EXPECT_FALSE(makeVector<uint32>(manager, MaxCount + 1));
+	uint32 value{};
+	EXPECT_FALSE(makeVector(manager, &value, MaxCount + 1));
+	EXPECT_TRUE(manager.empty());
+
+	alignas(uint32) byte buffer[sizeof(uint32) + 1]{};
+	auto				 unaligned = MemoryResource{wrapMemory(buffer + 1, sizeof(uint32))};
+	EXPECT_FALSE(makeVector<uint32>(mv(unaligned), 0));
+	EXPECT_EQ(sizeof(uint32), unaligned.size());
+	EXPECT_FALSE(makeVector<uint32>(wrapMemory(buffer), 2));
+	auto valid = makeVector<uint32>(wrapMemory(buffer), 0);
+	ASSERT_TRUE(valid);
+	EXPECT_EQ(1U, valid.unwrap().capacity());
+}

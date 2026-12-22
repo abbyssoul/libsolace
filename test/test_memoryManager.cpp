@@ -30,6 +30,10 @@
 
 using namespace Solace;
 
+static_assert(!std::is_move_constructible_v<MemoryManager>);
+static_assert(!std::is_move_assignable_v<MemoryManager>);
+static_assert(!std::is_swappable_v<MemoryManager>);
+
 namespace /*anonymous*/ {
 
 // Native page size and physical page count, queried independently of MemoryManager.

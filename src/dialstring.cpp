@@ -21,28 +21,52 @@ using namespace Solace;
 
 Result<DialString, Error>
 Solace::tryParseDialString(Solace::StringView data) noexcept {
-	if (data.empty())
-		return makeError(BasicError::InvalidInput, "tryParseDialString");
+	auto const invalid = [] { return makeError(BasicError::InvalidInput, "tryParseDialString"); };
+	if (data.empty()) {
+		return invalid();
+	}
 
-	auto result = Result<DialString, Error>{types::okTag, in_place, kProtocolNone, data};
-	auto& ds = *result;
-    if (data.contains(':')) {
-		data.split(":", [&result, &ds](StringView split, StringView::size_type i, StringView::size_type) {
-			if (!result) return;
+	auto const split = data.indexOf(':');
+	if (!split) {
+		return Ok(DialString{kProtocolNone, data, {}});
+	}
 
-            if (i == 0) {
-				if (auto parseResult = tryParseAtom(split.trim())) {
-					ds.protocol = *parseResult;
-				} else {
-					result = makeError(BasicError::InvalidInput, "tryParseDialString");
-				}
-            } else if (i == 1) {
-				ds.address = split.trim();
-            } else if (i == 2) {
-				ds.service = split.trim();
-            }
-        });
-    }
+	auto const protocol = tryParseAtom(data.substring(0, *split).trim());
+	if (!protocol) {
+		return invalid();
+	}
 
-	return result;
+	auto rest = data.substring(*split + 1).trim();
+	if (*protocol == kProtocolUnix) {
+		// A Unix path may itself contain colons.
+		return Ok(DialString{*protocol, rest, {}});
+	}
+
+	auto address = StringView{};
+	if (rest.startsWith('[')) {
+		auto const end = rest.indexOf(']');
+		if (!end || *end == 1) {
+			return invalid();
+		}
+		address = rest.substring(1, *end);
+		rest	= rest.substring(*end + 1).trim();
+		if (address.contains('[') || (!rest.empty() && !rest.startsWith(':'))) {
+			return invalid();
+		}
+	} else {
+		auto const delimiter = rest.indexOf(':');
+		auto const end		 = delimiter ? *delimiter : rest.size();
+		address				 = rest.substring(0, end).trim();
+		rest				 = rest.substring(end);
+		if (address.contains('[') || address.contains(']')) {
+			return invalid();
+		}
+	}
+
+	auto const service = rest.substring(1).trim();
+	if (service.contains(':')) {
+		return invalid();
+	}
+
+	return Ok(DialString{*protocol, address, service});
 }

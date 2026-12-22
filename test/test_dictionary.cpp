@@ -275,3 +275,12 @@ TEST(TestDictionary, find) {
 
 	ASSERT_EQ(0, SimpleType::InstanceCount);
 }
+
+TEST(TestDictionary, rejectsMisalignedStorageBeforeTakingEitherResource) {
+	alignas(uint32) byte data[2 * sizeof(uint32) + 1]{};
+	auto				 keys	= MemoryResource{wrapMemory(data, sizeof(uint32))};
+	auto				 values = MemoryResource{wrapMemory(data + sizeof(uint32) + 1, sizeof(uint32))};
+	EXPECT_FALSE((makeDictionary<uint32, uint32>(mv(keys), mv(values))));
+	EXPECT_EQ(sizeof(uint32), keys.size());
+	EXPECT_EQ(sizeof(uint32), values.size());
+}

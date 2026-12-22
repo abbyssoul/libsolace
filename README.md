@@ -8,7 +8,7 @@
 [![Coverage Status][coveralls-shield]][coveralls-link]
 [![ConanCenter][conan-central-shield]][conan-central-latest]
 
-[c++-standard-shield]: https://img.shields.io/badge/c%2B%2B-14/17/20-blue.svg
+[c++-standard-shield]: https://img.shields.io/badge/c%2B%2B-17/20/23-blue.svg
 [c++-standard-link]: https://en.wikipedia.org/wiki/C%2B%2B#Standardization
 [license-shield]: https://img.shields.io/badge/License-Apache%202.0-blue.svg
 [license-link]: https://opensource.org/licenses/Apache-2.0
@@ -26,36 +26,104 @@
 [gh-action-fuzz-link]: https://github.com/abbyssoul/libsolace/actions/workflows/fuzz.yml
 
 
-libSolace is a _library_ to help to build a mission-critical application.
-> library: a collection of types, functions, classes, etc. implementing a set of facilities (abstractions) meant to be potentially used as part of more that one program. From [Cpp Code guidelines glossary](http://isocpp.github.io/CppCoreGuidelines/CppCoreGuidelines#glossary)
+**libsolace** provides C++17 building blocks for programs that need explicit control over memory.
+Use a byte cursor to encode a message into caller-owned storage, a borrowed view to parse it in place,
+or a fixed-capacity collection to put a limit on how much memory a component may use.
+Expected failures are returned as `Result<T, Error>`. Missing values use `Optional<T>`.
 
-The idea of this library is partially inspired by [NASA's Rules for Developing Safety Critical Code](http://spinroot.com/gerard/pdf/P10.pdf).
-That is the aims to provide building blocks for efficient and reliable applications using modern C++ (at least **C++17**).
-_Note: it is by no means as strict implementation of all of P10 rules but an attempt to provide components that make it easy to observe these rules._
+## Write and read a message
 
-### Motivation
-Solace is used to provide building primitives to develop a system of communicating processes that solve a problem via collaboration (aka cluster application/actor system).
-It puts the developer in charge of the system and provides mechanisms for explicit memory management.
-As such, it never spawns a thread or allocates memory after initialization.
+This complete example uses two bytes on the stack. It also checks that a request exceeding a
+manager's budget fails. Save it as `example.cpp` and use either build method below.
 
-## Contributing changes
-The framework is work in progress and contributions are very welcomed.
-Please see  [`CONTRIBUTING.md`](CONTRIBUTING.md) for details on how to contribute to
-this project.
+```cpp
+#include <solace/byteReader.hpp>
+#include <solace/byteWriter.hpp>
+#include <solace/memoryManager.hpp>
 
-Please note that in order to maintain code quality, a set of static code analysis tools is used as part of the build process.
-Thus all contributions must be verified by these tools before PR can be accepted.
+int
+main() {
+	using namespace Solace;
+	byte storage[2]{};
+	auto writer = ByteWriter{wrapMemory(storage)};
+	if (!writer.writeLE(uint16{42})) {
+		return 1;
+	}
 
+	auto reader = ByteReader{writer.viewWritten()};
+	uint16 value{};
+	if (!reader.readLE(value) || value != 42 || reader.remaining() != 0) {
+		return 2;
+	}
 
-# Using the library
-This library needs to be installed on your system in order to be used. There are a few ways this can be done:
- - You can install the pre-built version via [Conan](https://conan.io/) package manager. (Recommended)
- - You can build it from sources and install it locally.
- - You can install a pre-built version via your system package manager such as deb/apt if it is available in your system repository.
-
-## Consuming library with Conan
-The library is available on [ConanCenter][conan-central-latest] for [Conan 2](https://conan.io/). Add it to your project's `conanfile.txt`:
+	auto manager = MemoryManager{8};
+	auto tooLarge = manager.allocate(9);
+	return tooLarge.isError() && manager.empty() ? 0 : 3;
+}
 ```
+
+## Ownership and limits
+
+- `MemoryResource` can own storage through a disposer. `MemoryView`, `StringView` and `ArrayView`
+  borrow it. Keep the storage alive for every view, including slices, subreaders and spans.
+- `MemoryManager` has a stable address. It cannot be moved or swapped and must outlive all its
+  allocations. Serialize access to a shared manager, including releases. Locking a manager rejects
+  new allocations through that manager. Some convenience factories use the system heap manager.
+- `Array<T>` constructs a fixed number of elements. `Vector<T>` starts empty and grows only to its
+  initial capacity. `array.slice(from, to)` borrows a half-open range from an lvalue.
+  Use `makeArray(manager, slice)` for an independent copy. The resource overloads that accept a size
+  adopt already constructed elements. Supply aligned storage yourself for over-aligned types.
+- `StringView` stores at most 65,535 bytes. Include `<solace/error.hpp>` and use
+  `makeStringView(pointer, byteCount)` for external text. Check the result before parsing.
+  Direct construction with an invalid range is a contract violation and can throw.
+- Byte cursors enforce `position() <= limit() <= capacity()`. A failed limit change or exact read
+  leaves the cursor unchanged. `reader.readExact(n)` returns a bounded reader.
+  `makeVariableSpan<StringView>(reader, count)` checks all length-prefixed fields before consuming
+  any bytes. Use the raw span constructor only with prevalidated storage.
+- Register error domains at startup before concurrent lookups. A conflicting registration or
+  a full registry returns zero. A repeat registration of the same object returns its existing ID.
+
+## Build this checkout
+
+Use a C++17, C++20 or C++23 compiler, CMake 3.15 or later, Conan 2, Python, GNU Make, Bash and Ninja.
+CI covers Linux and macOS. Windows jobs are experimental. The library itself has no third-party
+runtime dependency. Conan supplies GoogleTest for the tests.
+
+```sh
+python3 -m pip install conan==2.34.0 cpplint==1.6.1
+conan profile detect  # once, if you have no default profile
+./configure --enable-debug --enable-pkgconfig --prefix="$PWD/stage"
+make test examples install
+make CPPSTD=20 test
+```
+
+The wrapper keeps separate trees for each build type and standard under `build/`. Re-run
+`./configure` to change options. For sanitizer testing on Linux use
+`./configure --enable-debug --enable-sanitizer` followed by `make test`. For Valgrind use
+`./configure --enable-debug --disable-sanitizer` followed by `make verify`.
+
+To build the example on Linux using the installed pkg-config metadata, run the following
+from the checkout with `example.cpp` in the current directory.
+
+```sh
+export PKG_CONFIG_PATH="$PWD/stage/lib/pkgconfig"
+c++ -std=c++17 example.cpp $(pkg-config --cflags --libs --static libsolace) -o example
+./example
+```
+
+For a standalone CMake install without Conan or tests, configure with
+`-DSOLACE_BUILD_TESTS=OFF -DSOLACE_BUILD_EXAMPLES=OFF` and use `cmake --build` and
+`cmake --install`. Set `-DSOLACE_VERSION=x.y.z` for a source archive without Git metadata.
+The installed CMake target advertises C++17. Pass your install prefix in `CMAKE_PREFIX_PATH`.
+
+## Consume with Conan or CMake
+
+For the development revision, run `conan create . --build=missing -s compiler.cppstd=17` and
+use the reference printed by Conan. This runs unit tests and the separate package consumer.
+The following `conanfile.txt` example selects the [published 0.4.1 package][conan-central-latest].
+The development APIs described above may be newer.
+
+```ini
 [requires]
 libsolace/0.4.1
 
@@ -64,179 +132,20 @@ CMakeDeps
 CMakeToolchain
 ```
 
-and link the CMake target it provides:
+With either the installed CMake config or Conan's generated toolchain, link your application as follows.
+
 ```cmake
 find_package(libsolace REQUIRED CONFIG)
+add_executable(my_app example.cpp)
 target_link_libraries(my_app PRIVATE libsolace::libsolace)
 ```
 
-Please check the latest available [version][conan-central-latest].
-To build and test the package from a source checkout, run `conan create .`.
-Release publishing is described in [packaging/conan-center/README.md](packaging/conan-center/README.md).
+## Contributing
 
-
-## Building from sources
-The project build is managed via CMake with a Makefile provided to automate some everyday actions during the development process.
-
-### Build tool dependencies
-In order to build this project, following tools must be present in the system:
-* git (to check out this project)
-* cmake (version 3.12 and above)
-* conan - [Conan](https://conan.io/) package and dependency management.
-* doxygen (for documentation generation)
-* cppcheck (static code analysis, the latest version from git is used as part of the `codecheck` build step)
-* cpplint (for static code analysis in addition to cppcheck)
-* valgrind (for runtime code quality verification)
-
-This project is using **C++17** features extensively. The minimal tested/required version of gcc is gcc-7.
-CI is using clang-5 and gcc-7.
-To install build tools on Debian based Linux distribution:
-```shell
-sudo apt update -qq
-sudo apt install cmake doxygen python-pip valgrind ggcov
-python3 -m pip install cpplint conan -U
-conan profile detect
-```
-
-
-The only external dependency is on [googletest](http://github.com/googletest/) - a unit testing framework used for development.
-
-
-## Building the project
-Current build system used for the project is `cmake`.
-Please make sure that the system has `cmake` installed. Minimal confirmed version is 3.0
-```sh
-> cmake --version
-cmake version 3.12.1
-```
-
-```shell
-# In the project checkout directory:
-# To build a debug version with sanitizer enabled (recommended for development)
-./configure --enable-debug --enable-sanitizer
-
-# To build the library itself
-make
-
-# To build and run unit tests:
-make test
-
-# To run Valgrind on test suit:
-# Note: `valgrind` does not work with `./configure --enable-sanitize` option
-# Configure as: `./configure --enable-debug --disable-sanitize`
-make verify
-```
-
-## Build API documentation using doxygen:
-Documentation system used by the library is `doxygen`.
-Docs can be build with:
-```shell
-make doc
-```
-
-## Installing library locally:
-To install locally for testing:
-```shell
-make --prefix=/user/home/${USER}/test/lib install
-```
-To install system-wide (as root):
-```shell
-make install
-```
-To run code quality check before submission of a patch:
-```shell
-# Verify code quality before submission
-make codecheck
-```
-
-
-
-### Target Platforms
-The library is designed with the following platforms in mind:
- * [Parallella](https://www.parallella.org/)
- * [Raspberry Pi](https://www.raspberrypi.org/)
- * [BeagleBone](http://beagleboard.org/)
- * [NVIDIA Jetson](https://www.nvidia.com/en-us/autonomous-machines/embedded-systems/)
- * Linux / Freebsd / Macos
-
-
-## Design
-Main goal of design for this library is to make declarative programming in C++ easy.
-As a result a number of similar data structures provided are inspired by other functional languages.
-So some of the concepts and types might fill familiar if you have previous experience with Rust, Java, Python etc.
-- Fixed-size integral types:
-    - Fix sized integral types:
-        - int{8,16,32}
-        - uint{8,16,32}
-        - float{32,64}
-- Memory management interface:
-    - MemoryManager – a custom memory allocator that can be locked to control memory allocation after initialization.
-- Immutable String (for those who are from Java land) with StringBuilder.
-- Optional<> - optional monad.
-- Result<> - Either monad. An alternative approach to error handling instead of throwing exceptions.
-- Fixed-size collections:
-    - Array: Fixed-size array (dynamically allocated on the heap)
-    - Vector: A collection to hold up-to given number of elements. No re-allocation performed if limit is reached.
-- Views to different data structures. Views don't own underlying resources and must be used with care as to not to exceed
-lifetime of the object being viewed. Views are designed to be "lightweight" many views can exist for same resource.
-It is also convenient for slicing of a resource. It is preferable to pass views by value.
-    - ArrayView: a memory view as a collection of objects.
-    - MemoryView – a OOP way of dealing with raw memory that knows its size and has associated destructor.
-    - StringView - non-owning "string" consisting of pointer and an integer representing length of the string.
-
-- ArrayBuilder: variable-length collection
-- Text utilities:
-    - Formatting
-    - Encoding
-- Path – immutable hierarchy of string elements.
-- PathBuilder – a builder object for path.
-
-
-
-### Exceptions policy
-Given the language of choice, the library is designed with the idea that exceptions can be thrown and functions that don't throw are annotated accordingly. The design is the result of a few ideas:
- - Regular functions that return values but which invocations can result in an error (due to invalid internal state or invalid arguments) - this functions should signal that fact by returning Result<Value, Error> (the idea borrowed from Rust language)
- - Object constructors can't return value; thus they are allowed to throw.
- - All API clients that want to use 'safe' interface should use object factories that return Result<> with possible error but don't throw.
-
-
-## Dependencies
-The project has no dependencies other then unit testing framework.
-* [GTest](https://github.com/google/googletest) - Google's C++ test framework
-
-
-## Testing
-The library is equipped with the [GTest](https://github.com/google/googletest) test suit.
-The source code for unit test located in directory [test](test)
-
-Tests can (and should) be run via:
-```shell
-make test
-```
-
-### Developers/Contributing
-Please make sure that static code check step returns no error before raising a pull request
-```shell
-make codecheck
-```
-
-It is also a good idea to run Valgrind on the test suit to make sure that the memory is safe
-```shell
-make verify
-```
-
-
-## Projects that might be similar in some aspects:
-* [Folly](https://github.com/facebook/folly)
-* [Stout](https://github.com/3rdparty/stout)
-* [Poco](http://pocoproject.org/)
-* [NSPR](https://developer.mozilla.org/en-US/docs/Mozilla/Projects/NSPR)
-* [APR](http://apr.apache.org/)
-* [SDL](http://www.libsdl.org/)
-* [Marmalade](http://www.madewithmarmalade.com/marmalade)
-* [GLibMM](http://developer.gnome.org/glibmm/)
-* [Qt(Core)](http://doc.qt.nokia.com/)
-
+See [the contribution guide](CONTRIBUTING.md), [coding conventions](docs/coding_convention.md)
+and [release instructions](packaging/conan-center/README.md). After configuring, run
+`make codecheck` for cpplint and Cppcheck and `make doc` for Doxygen HTML under `docs/html/`.
+The first code check builds the pinned Cppcheck version unless `CPPCHECK_DIR` points to an existing build.
 
 ## Licensing
 The library available under Apache License 2.0

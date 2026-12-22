@@ -2,6 +2,8 @@
 bin/
 build/
 doc/html
+/docs/html/
+/stage/
 libs/*/
 tools/*/
 coverage.info

@@ -329,3 +329,45 @@ TEST(TestReadBuffer, readIntoByteBuffer) {
 	EXPECT_EQ(0U, *result);
 	EXPECT_TRUE(chunk.empty());
 }
+
+
+TEST(ByteReader, limitPreservesCursorInvariant) {
+	byte data[8]{};
+	auto cursor = ByteReader{wrapMemory(data)};
+	ASSERT_TRUE(cursor.position(6));
+	EXPECT_FALSE(cursor.limit(4));
+	EXPECT_FALSE(cursor.limit(9));
+	EXPECT_EQ(6U, cursor.position());
+	EXPECT_EQ(8U, cursor.limit());
+	EXPECT_EQ(2U, cursor.remaining());
+	ASSERT_TRUE(cursor.limit(6));
+	EXPECT_EQ(0U, cursor.remaining());
+	EXPECT_FALSE(cursor.advance(1));
+	ASSERT_TRUE(cursor.limit(7));
+	auto moved = mv(cursor);
+	EXPECT_EQ(0U, cursor.remaining());
+	EXPECT_LE(cursor.limit(), cursor.capacity());
+	EXPECT_EQ(1U, moved.remaining());
+	ASSERT_TRUE(moved.advance(1));
+	EXPECT_FALSE(moved.limit(6));
+	EXPECT_EQ(moved.position(), moved.limit());
+	EXPECT_LE(moved.limit(), moved.capacity());
+}
+
+TEST(ByteReader, exactReadsRespectLimitAndRollbackOnFailure) {
+	byte data[] = {1, 2, 3, 4};
+	auto reader = ByteReader{wrapMemory(data)};
+	ASSERT_TRUE(reader.position(1));
+	ASSERT_TRUE(reader.limit(3));
+	EXPECT_FALSE(reader.readExact(3));
+	EXPECT_EQ(1U, reader.position());
+	auto child = reader.readExact(2).moveResult();
+	EXPECT_EQ(3U, reader.position());
+	EXPECT_EQ(2U, child.capacity());
+	data[1] = 5;
+	EXPECT_EQ(5, child.get().unwrap());
+	EXPECT_EQ(3, child.get().unwrap());
+	EXPECT_FALSE(child.get());
+	EXPECT_TRUE(reader.readExact(0));
+	EXPECT_EQ(3U, reader.position());
+}

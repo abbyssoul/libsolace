@@ -71,6 +71,7 @@ class LibsolaceConan(ConanFile):
 
     def generate(self):
         tc = CMakeToolchain(self)
+        tc.variables["SOLACE_VERSION"] = str(self.version)
         tc.cache_variables["PKG_CONFIG"] = False
         tc.cache_variables["SOLACE_BUILD_TESTS"] = False
         tc.cache_variables["SOLACE_BUILD_EXAMPLES"] = False
@@ -98,5 +99,7 @@ class LibsolaceConan(ConanFile):
         self.cpp_info.set_property("cmake_file_name", "libsolace")
         self.cpp_info.set_property("cmake_target_name", "libsolace::libsolace")
         self.cpp_info.libs = ["solace"]
+        if self.options.shared:
+            self.cpp_info.defines.append("SOLACE_SHARED")
         if self.settings.os in ["Linux", "FreeBSD"]:
             self.cpp_info.system_libs.append("m")

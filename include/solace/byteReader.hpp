@@ -152,12 +152,10 @@ public:
 
 	/** Set the limit to the number of bytes that can be read from the buffer.
 	 *
-	 * @param newLimit Maximum number of bypes that can be written.
-	 * @note Buffer limit is always less of equal to buffer's capacity.
-	 * @return Result void or an error if operation failed.
-     *
-     */
-    Result<void, Error> limit(size_type newLimit) noexcept;
+	 * @param newLimit Must be between position() and capacity(), inclusive.
+	 * @return An error without changing the cursor or limit if out of range.
+	 */
+	Result<void, Error> limit(size_type newLimit) noexcept;
 
     /**
      * Get remaining number of bytes in the buffer (Up to the limit)
@@ -187,21 +185,21 @@ public:
      */
     constexpr size_type position() const noexcept { return _position; }
 
-    /**
-     * Set current position to the given one.
-     *
-     * @return Reference to this buffer for fluent interface.
-     * @note It is illegal to set position beyond the limit(), and exception will be raised in that case.
-     */
-    Result<void, Error> position(size_type newPosition) noexcept;
+	/**
+	 * Set current position to the given one.
+	 *
+	 * @return Success or an error if the requested position exceeds the limit.
+	 * @note A position beyond limit() returns an error and leaves the cursor unchanged.
+	 */
+	Result<void, Error> position(size_type newPosition) noexcept;
 
-    /**
-     * Increment current position by the given amount.
-     * @param increment Amount to advance current position by.
-     * @return Reference to this buffer for fluent interface.
-     * @note It is illegal to advance position beyond the limit(), and exception will be raised in that case.
-     */
-    Result<void, Error> advance(size_type increment) noexcept;
+	/**
+	 * Increment current position by the given amount.
+	 * @param increment Amount to advance current position by.
+	 * @return Success or an error if the requested position exceeds the limit.
+	 * @note Advancing beyond limit() returns an error and leaves the cursor unchanged.
+	 */
+	Result<void, Error> advance(size_type increment) noexcept;
 
     /**
      * Read a single byte from the buffer
@@ -249,7 +247,10 @@ public:
 	read(size_type offset, MutableMemoryView dest) const noexcept;
 
 
-    MemoryView viewRemaining() const noexcept {
+	/// Borrow exactly count bytes, advancing only on success. The backing storage must outlive the subreader.
+	[[nodiscard]] Result<ByteReader, Error> readExact(size_type count) & noexcept;
+
+	MemoryView viewRemaining() const noexcept {
         return _storage.view().slice(position(), limit());
     }
 

@@ -25,6 +25,8 @@
 #include "solace/char.hpp"
 #include "solace/optional.hpp"
 
+#include <limits>
+
 
 namespace Solace {
 
@@ -35,7 +37,9 @@ namespace Solace {
 struct LIFETIME_HINT_POINTER(char) StringView {
 
 	/// String size_type is intentionally small to discourage long strings.
-    using size_type = uint16;
+	using size_type = uint16;
+	/// Maximum number of bytes in a view.
+	static constexpr auto MaxSize = (std::numeric_limits<size_type>::max)();
 	/// Basic unit type this string operates on is a char
     using value_type = char;
 	/// Alias for built-in `const char*` for convenience
@@ -58,37 +62,25 @@ struct LIFETIME_HINT_POINTER(char) StringView {
 	 * @param cstr A pointer to a character array or a C string to initialize the view with.
      * @param count Number of characters to include in the view.
      */
-	StringView(const_iterator cstr, size_type count) /*noexcept*/
-        : _size{count}
-		, _data{(cstr == nullptr)
-				 ? (assertTrue(count == 0), cstr)
-				 : cstr  //  : assertNotNull(cstr)
-                }
-    {}
+	StringView(const_iterator cstr, MemoryView::size_type count)
+		: _data{cstr} {
+		assertTrue(count <= MaxSize && (cstr || count == 0), "Invalid StringView range");
+		_size = narrow_cast<size_type>(count);
+	}
 
-
-    // NOTE: This blows if a StringView is constructed over a fixed size c-array buffer
-//    template<size_t N>
-//    constexpr StringView(char const (&str)[N]) :
-//            StringView(&str[0], N - 1)
-//    {
-//    }
-
-    /**
+	/**
      * Constructs a view of the null-terminated string pointed to by s, not including the terminating null character.
      * The length of the view is determined as if by strlen(s).
      * Note: the behavior is undefined if [s, s + strlen(s)) is not a valid range.
      * After construction, data() is equal to s, and size() is equal to Traits::length(s).
      * @param s A pointer to a character array or a C string to initialize the view with.
      */
-    StringView(char const* s) noexcept;
+	StringView(char const* s);
 
-	StringView(MemoryView data) noexcept
-		: _size{narrow_cast<size_type>(data.size())}
-		, _data{static_cast<const_iterator>(data.dataAddress())}
-	{}
+	StringView(MemoryView data)
+		: StringView{static_cast<const_iterator>(data.dataAddress()), data.size()} {}
 
-    StringView& swap(StringView& rhs) noexcept {
+	StringView& swap(StringView& rhs) noexcept {
         using std::swap;
 
         swap(_size, rhs._size);
@@ -97,7 +89,10 @@ struct LIFETIME_HINT_POINTER(char) StringView {
         return *this;
     }
 
-    constexpr bool empty() const noexcept {
+	/// Compare a C string, treating an unrepresentable length as unequal.
+	bool equalsCString(char const* data) const noexcept;
+
+	constexpr bool empty() const noexcept {
         return (_size == 0);
     }
 
@@ -429,6 +424,12 @@ private:
 };
 
 
+/// Check external input before constructing a borrowed view. Include solace/error.hpp for the result type.
+/// Direct constructors require a valid range of at most MaxSize bytes. A null C string denotes an empty view.
+[[nodiscard]] Result<StringView, Error> makeStringView(char const* data, MemoryView::size_type count) noexcept;
+[[nodiscard]] Result<StringView, Error> makeStringView(MemoryView data) noexcept;
+[[nodiscard]] Result<StringView, Error> makeStringView(char const* data) noexcept;
+
 static_assert(sizeof(StringView) <= 2*sizeof(void*),
               "StringView must be no more then 2 pointers in size");
 
@@ -520,22 +521,22 @@ bool operator!= (StringLiteral lhv, StringLiteral rhv) noexcept {
 
 inline
 bool operator== (char const* rhv, StringView str) noexcept {
-    return str.equals(rhv);
+	return str.equalsCString(rhv);
 }
 
 inline
 bool operator== (StringView const& str, char const* rhv) noexcept {
-    return str.equals(rhv);
+	return str.equalsCString(rhv);
 }
 
 inline
 bool operator!= (char const* rhv, StringView const& str) noexcept {
-    return !str.equals(rhv);
+	return !str.equalsCString(rhv);
 }
 
 inline
 bool operator!= (StringView const& str, char const* rhv) noexcept {
-    return !str.equals(rhv);
+	return !str.equalsCString(rhv);
 }
 
 

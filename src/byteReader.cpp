@@ -29,11 +29,11 @@ using namespace Solace;
 
 Result<void, Error>
 ByteReader::limit(size_type newLimit) noexcept {
-    if (capacity() < newLimit) {
+	if (newLimit < position() || capacity() < newLimit) {
 		return makeError(SystemErrors::Overflow, "ByteReader::limit()");
-    }
+	}
 
-    _limit = newLimit;
+	_limit = newLimit;
 
     return Ok();
 }
@@ -60,6 +60,18 @@ ByteReader::advance(size_type increment) noexcept {
     _position += increment;
 
     return Ok();
+}
+
+
+Result<ByteReader, Error>
+ByteReader::readExact(size_type count) & noexcept {
+	if (remaining() < count) {
+		return makeError(SystemErrors::Overflow, "ByteReader::readExact");
+	}
+
+	auto const start = _position;
+	_position += count;
+	return {types::okTag, in_place, _storage.view().slice(start, _position)};
 }
 
 

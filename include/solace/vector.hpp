@@ -44,7 +44,7 @@ namespace Solace {
  *
  * Invariant:
  *  - size() := _nextInsertPosition
- *  - capacity() := sizeof(value_type) * _buffer.size()
+ *  - capacity() := _buffer.size() / sizeof(value_type)
  *  - size() <= capacity()
  */
 template <typename T>
@@ -89,10 +89,12 @@ public:
 	 */
 	constexpr explicit Vector(decltype(nullptr)) noexcept {}
 
-	/** */
-	constexpr Vector(MemoryResource&& buffer, size_type count) noexcept
+	/// Adopt aligned storage containing count live elements. Use makeVector to check external storage.
+	Vector(MemoryResource&& buffer, size_type count)
 		: _buffer{mv(buffer)}
-		, _nextInsertPosition{count} {}
+		, _nextInsertPosition{count} {
+		assertTrue(details::validStorage<T>(_buffer, count), "Invalid Vector storage");
+	}
 
 public:
 	Vector<T>& swap(Vector<T>& rhs) noexcept {
@@ -347,15 +349,19 @@ makeVector() noexcept {
  */
 template <typename T>
 [[nodiscard]]
-constexpr Vector<T>
-makeVector(MemoryResource&& memory) noexcept {
+Vector<T>
+makeVector(MemoryResource&& memory) {
 	return {mv(memory), 0};
 }
 
 template <typename T>
 [[nodiscard]]
-constexpr Result<Vector<T>, Error>
+Result<Vector<T>, Error>
 makeVector(MemoryResource&& memory, typename Vector<T>::size_type size) noexcept {
+	// The caller has already constructed the first size elements.
+	if (!details::validStorage<T>(memory, size)) {
+		return makeError(BasicError::InvalidInput, "makeVector storage");
+	}
 	return {types::okTag, in_place, mv(memory), size};
 }
 
@@ -369,7 +375,7 @@ template <typename T>
 [[nodiscard]]
 Result<Vector<T>, Error>
 makeVector(MemoryManager& memManager, typename Vector<T>::size_type size) noexcept {
-	auto maybeBuffer = memManager.allocate(size * sizeof(T));
+	auto maybeBuffer = details::allocateStorage<T>(memManager, size);
 	if (!maybeBuffer) {
 		return maybeBuffer.moveError();
 	}
@@ -400,7 +406,7 @@ template <typename T>
 [[nodiscard]]
 Result<Vector<T>, Error>
 makeVector(MemoryManager& memManager, ArrayView<T const> array) {
-	auto maybeBuffer = memManager.allocate(array.size() * sizeof(T));
+	auto maybeBuffer = details::allocateStorage<T>(memManager, array.size());
 	if (!maybeBuffer) {
 		return maybeBuffer.moveError();
 	}
@@ -458,8 +464,14 @@ makeVector(Vector<T> const& other) {
  */
 template <typename T>
 [[nodiscard]]
-auto
+Result<Vector<T>, Error>
 makeVector(MemoryManager& memManager, T const* carray, typename Vector<T>::size_type len) {
+	if (!details::fitsElementCount<T>(len)) {
+		return makeError(SystemErrors::Overflow, "makeVector");
+	}
+	if (len && !carray) {
+		return makeError(BasicError::InvalidInput, "makeVector");
+	}
 	return makeVector(memManager, arrayView(carray, len));
 }
 
@@ -472,7 +484,7 @@ template <typename T>
 [[nodiscard]]
 auto
 makeVector(T const* carray, typename Vector<T>::size_type len) {
-	return makeVector(arrayView(carray, len));
+	return makeVector(getSystemHeapMemoryManager(), carray, len);
 }
 
 /**
@@ -486,7 +498,7 @@ template <typename T>
 Result<Vector<T>, Error>
 makeVectorOf(MemoryManager& memManager, std::initializer_list<T> list) {
 	auto const vectorSize  = narrow_cast<typename Vector<T>::size_type>(list.size());
-	auto	   maybeBuffer = memManager.allocate(vectorSize * sizeof(T));
+	auto	   maybeBuffer = details::allocateStorage<T>(memManager, vectorSize);
 	if (!maybeBuffer) {
 		return maybeBuffer.moveError();
 	}
@@ -531,7 +543,7 @@ Result<Vector<T>, Error>
 makeVectorOf(Args&&... args) {
 	using size_type		   = typename Vector<T>::size_type;
 	auto const vectorSize  = narrow_cast<size_type>(sizeof...(args));
-	auto	   maybeBuffer = getSystemHeapMemoryManager().allocate(vectorSize * sizeof(T));
+	auto	   maybeBuffer = details::allocateStorage<T>(getSystemHeapMemoryManager(), vectorSize);
 	if (!maybeBuffer) {
 		return maybeBuffer.moveError();
 	}

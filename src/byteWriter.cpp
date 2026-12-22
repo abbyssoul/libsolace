@@ -29,11 +29,11 @@ using namespace Solace;
 
 Result<void, Error>
 ByteWriter::limit(size_type newLimit) noexcept {
-    if (capacity() < newLimit) {
+	if (newLimit < position() || capacity() < newLimit) {
 		return makeError(SystemErrors::Overflow, "ByteWriter::limit()");
-    }
+	}
 
-    _limit = newLimit;
+	_limit = newLimit;
 
     return Ok();
 }

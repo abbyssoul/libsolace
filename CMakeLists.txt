@@ -1,10 +1,21 @@
 cmake_minimum_required(VERSION 3.15)
-project(solace 
-  DESCRIPTION "library of High Reliability and HPC components"
+# Conan supplies the full version. For standalone builds use the checkout tag or an explicit archive version.
+if(NOT SOLACE_VERSION AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/.git")
+  execute_process(COMMAND git describe --tags --always WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+    OUTPUT_VARIABLE SOLACE_VERSION OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
+  string(REGEX REPLACE "^v" "" SOLACE_VERSION "${SOLACE_VERSION}")
+  string(REGEX REPLACE "-([0-9]+)-g([0-9a-f]+)$" "-\\1.g\\2" SOLACE_VERSION "${SOLACE_VERSION}")
+endif()
+if(NOT SOLACE_VERSION MATCHES "^([0-9]+[.][0-9]+[.][0-9]+)")
+  set(SOLACE_VERSION "0.0.0")
+  set(SOLACE_CORE_VERSION "0.0.0")
+else()
+  set(SOLACE_CORE_VERSION "${CMAKE_MATCH_1}")
+endif()
+project(solace VERSION "${SOLACE_CORE_VERSION}"
+  DESCRIPTION "Fixed-capacity containers, borrowed views and byte cursors for C++17"
   LANGUAGES CXX
 )
-
-set(PROJECT_DESCRIPTION "library of High Reliability and HPC components")
 
 option(COVERAGE "Generate coverage data" OFF)
 option(SANITIZE "Enable 'sanitize' compiler flag" OFF)
@@ -28,7 +39,16 @@ if (SOLACE_BUILD_FUZZERS)
 endif()
 
 # Configure the project:
-configure_file(lib${PROJECT_NAME}.pc.in lib${PROJECT_NAME}.pc @ONLY)
+if(PKG_CONFIG)
+  file(RELATIVE_PATH SOLACE_PREFIX_RELATIVE "${CMAKE_INSTALL_FULL_LIBDIR}/pkgconfig" "${CMAKE_INSTALL_PREFIX}")
+  if(CMAKE_SYSTEM_NAME MATCHES "^(Linux|FreeBSD)$")
+    set(SOLACE_PRIVATE_LIBS "-lm")
+  endif()
+  if(BUILD_SHARED_LIBS)
+    set(SOLACE_PC_DEFINES "-DSOLACE_SHARED")
+  endif()
+  configure_file(lib${PROJECT_NAME}.pc.in lib${PROJECT_NAME}.pc @ONLY)
+endif()
 
 # ---------------------------------
 # Build project dependencies
@@ -56,8 +76,8 @@ install(DIRECTORY include/ DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
 
 # Install pkgconfig descriptor
 if(PKG_CONFIG)
-  install(FILES ${CMAKE_BINARY_DIR}/lib${PROJECT_NAME}.pc
-      DESTINATION ${CMAKE_INSTALL_DATAROOTDIR}/pkgconfig)
+  install(FILES ${CMAKE_CURRENT_BINARY_DIR}/lib${PROJECT_NAME}.pc
+      DESTINATION ${CMAKE_INSTALL_LIBDIR}/pkgconfig)
 endif()
 
 # ---------------------------------

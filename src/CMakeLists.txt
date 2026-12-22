@@ -42,6 +42,15 @@ set(SOURCE_FILES
         )
 
 add_library(${PROJECT_NAME} ${SOURCE_FILES})
+target_compile_features(${PROJECT_NAME} PUBLIC cxx_std_17)
+target_compile_definitions(${PROJECT_NAME} PRIVATE
+    SOLACE_VERSION_MAJOR=${PROJECT_VERSION_MAJOR}
+    SOLACE_VERSION_MINOR=${PROJECT_VERSION_MINOR}
+    SOLACE_VERSION_PATCH=${PROJECT_VERSION_PATCH})
+if(CMAKE_SYSTEM_NAME MATCHES "^(Linux|FreeBSD)$")
+  target_link_libraries(${PROJECT_NAME} PRIVATE m)
+endif()
+set_target_properties(${PROJECT_NAME} PROPERTIES EXPORT_NAME libsolace)
 
 # A shared build marks its data symbols for DLL export/import (see SOLACE_DATA_API).
 get_target_property(SOLACE_LIBRARY_TYPE ${PROJECT_NAME} TYPE)
@@ -54,8 +63,11 @@ target_include_directories(${PROJECT_NAME} PUBLIC
 # Private headers shared between library sources (not installed).
 target_include_directories(${PROJECT_NAME} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 
-install(TARGETS ${PROJECT_NAME}
+install(TARGETS ${PROJECT_NAME} EXPORT libsolaceTargets
         PUBLIC_HEADER DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}
         RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
         LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
         ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR})
+
+install(EXPORT libsolaceTargets FILE libsolaceConfig.cmake NAMESPACE libsolace::
+        DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/libsolace)
