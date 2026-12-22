@@ -119,19 +119,24 @@ inline std::ostream& operator<< (std::ostream& ostr, Version const& v) {
 }
 
 
-inline std::ostream& operator<< (std::ostream& ostr, DialString const& ds) {
-	constexpr auto N = sizeof(AtomValue);
-	char buff[sizeof(N) + 1];
+inline std::ostream&
+operator<< (std::ostream& ostr, DialString const& ds) {
+	char buff[sizeof(AtomValue) + 1];
 	atomToString(ds.protocol, buff);
 
-	ostr << buff << ':' << ds.address;
+	ostr << buff << ':';
+	// The parser strips IPv6 brackets. Colons in a Unix path are part of the path.
+	if (ds.protocol != kProtocolUnix && ds.address.contains(':')) {
+		ostr << '[' << ds.address << ']';
+	} else {
+		ostr << ds.address;
+	}
 	if (!ds.service.empty()) {
 		ostr << ':' << ds.service;
 	}
 
 	return ostr;
 }
-
 
 
 // TODO(abbyssoul): Should be in a separate file, if at all

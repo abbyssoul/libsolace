@@ -20,8 +20,11 @@
  ******************************************************************************/
 #include <solace/dialstring.hpp>    // Class being tested.
 
-#include <gtest/gtest.h>
+#include <solace/output_utils.hpp>
+
 #include "typeDesign.hpp"
+#include <gtest/gtest.h>
+#include <sstream>
 
 using namespace Solace;
 
@@ -104,4 +107,22 @@ TEST(TestDialString, preservesEmbeddedColons) {
 	ASSERT_TRUE(local);
 	EXPECT_EQ("/tmp/dir:socket", (*local).address);
 	EXPECT_TRUE((*local).service.empty());
+}
+
+TEST(TestDialString, streamedAddressesRoundTripWithoutChangingTheService) {
+	for (auto const* text : {"tcp:[::1]:5640", "tcp:[::]:5640", "udp:[2001:db8::a]", "tcp:[fe80::1%eth0]:http",
+							 "tcp:[::ffff:192.0.2.1]:443", "tcp:192.0.2.1:80", "tcp:host:http", "unix:/tmp/a:b"}) {
+		SCOPED_TRACE(text);
+		auto const original = tryParseDialString(text);
+		ASSERT_TRUE(original);
+		auto stream = std::ostringstream{};
+		stream << *original;
+		auto const formatted = stream.str();
+		EXPECT_EQ(text, formatted);
+		auto const parsed = tryParseDialString(formatted.c_str());
+		ASSERT_TRUE(parsed);
+		EXPECT_EQ((*original).protocol, (*parsed).protocol);
+		EXPECT_EQ((*original).address, (*parsed).address);
+		EXPECT_EQ((*original).service, (*parsed).service);
+	}
 }
