@@ -71,6 +71,8 @@ class LibsolaceConan(ConanFile):
 
     def generate(self):
         tc = CMakeToolchain(self)
+        # project(VERSION ...) runs before the toolchain loads. Pass the version at configure time.
+        tc.cache_variables["SOLACE_VERSION"] = str(self.version)
         tc.variables["SOLACE_VERSION"] = str(self.version)
         tc.cache_variables["PKG_CONFIG"] = False
         tc.cache_variables["SOLACE_BUILD_TESTS"] = False

@@ -1,4 +1,5 @@
 import os
+import re
 
 from conan import ConanFile
 from conan.tools.build import can_run
@@ -24,4 +25,7 @@ class TestPackageConan(ConanFile):
     def test(self):
         if can_run(self):
             bin_path = os.path.join(self.cpp.build.bindir, "example")
-            self.run(bin_path, env="conanrun")
+            version = str(self.dependencies["libsolace"].ref.version)
+            core = re.match(r"^([0-9]+[.][0-9]+[.][0-9]+)", version)
+            expected = core.group(1) if core else "0.0.0"
+            self.run(f'"{bin_path}" {expected}', env="conanrun")
