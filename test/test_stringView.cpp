@@ -156,6 +156,16 @@ TEST(TestStringView, testLength) {
 TEST(TestStringView, testStartsWith) {
     EXPECT_TRUE(StringView{}.startsWith('\0'));
     EXPECT_FALSE(StringView{}.startsWith('t'));
+	EXPECT_TRUE(StringView{""}.startsWith('\0'));
+	EXPECT_FALSE(StringView{""}.startsWith('c'));
+	EXPECT_FALSE(StringView("hello", 0).startsWith('h'));
+	EXPECT_TRUE(StringView("hello", 0).startsWith('\0'));
+	{
+		char const raw[] = {'a', 'b', 'c'};
+		auto const tail = StringView{raw, sizeof(raw)}.substring(sizeof(raw));
+		EXPECT_FALSE(tail.startsWith('a'));
+		EXPECT_TRUE(tail.startsWith('\0'));
+	}
     EXPECT_TRUE(!StringView("Hello world").startsWith('\0'));
     EXPECT_TRUE(StringView("Hello world").startsWith('H'));
 

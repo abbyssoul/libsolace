@@ -86,6 +86,15 @@ TEST(TestDialString, parsingProtocolOnly) {
     EXPECT_TRUE(res.unwrap().service.empty());
 }
 
+TEST(TestDialString, parsingNonNullTerminatedProtocolOnly) {
+	char const raw[] = {'s', '\x0c', 'n', 'e', 'p', ':'};
+	auto const res = tryParseDialString(StringView{raw, sizeof(raw)});
+	ASSERT_TRUE(res.isOk());
+	EXPECT_EQ(atom("s\x0cnep"), res.unwrap().protocol);
+	EXPECT_TRUE(res.unwrap().address.empty());
+	EXPECT_TRUE(res.unwrap().service.empty());
+}
+
 TEST(TestDialString, parsingNonAtomProtocolIsError) {
 	auto res = tryParseDialString("somelongvalue:87212");
 	ASSERT_TRUE(res.isError());

@@ -123,11 +123,11 @@ struct LIFETIME_HINT_POINTER(char) StringView {
      * @param prefix The prefix to check.
      * @return True if the string indeed starts with the given prefix, false otherwise.
      */
-    constexpr bool startsWith(char prefix) const noexcept {
-        return (_data == nullptr)
-                ? (prefix == 0)
-                : (_data[0] == prefix);
-    }
+	constexpr bool startsWith(char prefix) const noexcept {
+		return (_data == nullptr || size() == 0)
+				? (prefix == 0)
+				: (_data[0] == prefix);
+	}
 
     /**
      * Tests if the string starts with the specified prefix.
