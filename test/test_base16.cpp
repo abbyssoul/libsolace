@@ -335,3 +335,25 @@ TEST(TestBase16, decodingIntoSmallerBufferErrors) {
 
 	EXPECT_TRUE(encoder.write(wrapMemory("666F6F626172", 12)).isError());
 }
+
+TEST(TestBase16, virtualEncodedSizeAndTryDecodeValid) {
+	auto buffer = ByteBuffer<16>{};
+	auto writer = ByteWriter{buffer};
+
+	Base16Encoder encoder{writer};
+	Encoder const& encBase = encoder;
+	EXPECT_EQ(6U, encBase.encodedSize(wrapMemory("foo", 3)));
+
+	Base16Decoder decoder{writer};
+	Encoder const& decBase = decoder;
+	EXPECT_EQ(3U, decBase.encodedSize(wrapMemory("666F6F", 6)));
+
+	auto maybeDecoded = tryBase16Decode(wrapMemory("666F6F", 6));
+	ASSERT_TRUE(maybeDecoded.isOk());
+	uint32 count = 0;
+	for (auto const frame : maybeDecoded.unwrap()) {
+		EXPECT_EQ(1U, frame.size());
+		++count;
+	}
+	EXPECT_EQ(3U, count);
+}

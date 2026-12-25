@@ -649,4 +649,22 @@ TEST(String, oversizedInputsAndCombinedLengthsReturnErrors) {
 	EXPECT_FALSE(makeStringReplace(full, "a", "aa"));
 	EXPECT_FALSE(makeStringReplace(full, "", "a"));
 	EXPECT_FALSE(makeString(wrapMemory(data, 2), 3));
+
+	auto maybeFullStr = makeString(full);
+	ASSERT_TRUE(maybeFullStr.isOk());
+	String const parts[] = {maybeFullStr.moveResult(), makeString(StringLiteral{"x"})};
+	EXPECT_FALSE(makeStringJoin(StringView{","}, arrayView(parts)));
+}
+
+TEST(TestString, charAtAndFreeSwap) {
+	auto a = makeString(StringLiteral{"hello"});
+	auto b = makeString(StringLiteral{"world"});
+
+	EXPECT_EQ('h', a.charAt(0));
+	EXPECT_EQ('o', a.charAt(4));
+	EXPECT_THROW((void)a.charAt(5), IndexOutOfRangeException);
+
+	swap(a, b);
+	EXPECT_EQ(StringLiteral{"world"}, a);
+	EXPECT_EQ(StringLiteral{"hello"}, b);
 }

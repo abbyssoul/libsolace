@@ -139,6 +139,7 @@ uint32 murmurhash3_x86_32(MemoryView::const_iterator data, Murmur3_128::size_typ
 
 
 //-----------------------------------------------------------------------------
+#if defined(__i386__) || defined(__arm__) || defined(_M_IX86) || defined(_M_ARM)
 SOLACE_NO_SANITIZE("unsigned-integer-overflow")
 void MurmurHash3_x86_128(const byte* data, const Murmur3_128::size_type len, uint32 seed, void* out) {
     const int blockSize = 16;
@@ -240,6 +241,7 @@ void MurmurHash3_x86_128(const byte* data, const Murmur3_128::size_type len, uin
 }
 
 //-----------------------------------------------------------------------------
+#elif defined(__x86_64__) || defined(__aarch64__) || defined(_M_X64) || defined(_M_ARM64)
 SOLACE_NO_SANITIZE("unsigned-integer-overflow")
 void MurmurHash3_x64_128(const byte* data, const Murmur3_128::size_type len, uint32 seed, uint64 out[2]) {
     const int blockSize = 16;
@@ -312,6 +314,7 @@ void MurmurHash3_x64_128(const byte* data, const Murmur3_128::size_type len, uin
     out[0] = h1;
     out[1] = h2;
 }
+#endif  // arch selection for MurmurHash3 128-bit
 
 
 //-----------------------------------------------------------------------------

@@ -548,3 +548,16 @@ TEST(TestPath, testParsing_and_ToString_are_consistent) {
                                 .toString("{?"));
     }
 }
+
+TEST(TestPath, startsWithAndEndsWithEmptyPaths) {
+	Path const emptyPath{};
+	auto const nonEmpty = makePathSafe("a", "b");
+
+	EXPECT_TRUE(emptyPath.startsWith(emptyPath));
+	EXPECT_FALSE(emptyPath.startsWith(nonEmpty));
+	EXPECT_FALSE(nonEmpty.startsWith(emptyPath));
+
+	EXPECT_TRUE(emptyPath.endsWith(emptyPath));
+	EXPECT_FALSE(emptyPath.endsWith(nonEmpty));
+	EXPECT_FALSE(nonEmpty.endsWith(emptyPath));
+}

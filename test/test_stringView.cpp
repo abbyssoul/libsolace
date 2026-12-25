@@ -561,3 +561,10 @@ TEST(StringView, checkedExternalLengthsNeverWrap) {
 		EXPECT_FALSE(StringView{} == data);
 	}
 }
+
+TEST(TestStringView, charAtValidAndOutOfRange) {
+	auto const view = StringView{"abc"};
+	EXPECT_EQ('a', view.charAt(0));
+	EXPECT_EQ('c', view.charAt(2));
+	EXPECT_THROW((void)view.charAt(3), IndexOutOfRangeException);
+}

@@ -551,3 +551,55 @@ TEST(Vector, rejectsOverflowAndMisalignedCapacityEvenWhenEmpty) {
 	ASSERT_TRUE(valid);
 	EXPECT_EQ(1U, valid.unwrap().capacity());
 }
+
+TEST(TestVector, emplaceBackOverflowPopBackEmptyAndBoundedManagerErrors) {
+	ASSERT_EQ(0, SimpleType::InstanceCount);
+	{
+		auto maybeVec = makeVector<SimpleType>(1);
+		ASSERT_TRUE(maybeVec.isOk());
+		auto& v = maybeVec.unwrap();
+
+		// pop_back on an empty vector is a safe no-op
+		v.pop_back();
+		EXPECT_TRUE(v.empty());
+		EXPECT_EQ(0, SimpleType::InstanceCount);
+
+		ASSERT_TRUE(v.emplace_back(1, 2, 3).isOk());
+		EXPECT_EQ(1U, v.size());
+		EXPECT_EQ(1, SimpleType::InstanceCount);
+
+		// emplace_back past fixed capacity returns an error without constructing
+		EXPECT_TRUE(v.emplace_back(4, 5, 6).isError());
+		EXPECT_EQ(1U, v.size());
+		EXPECT_EQ(1, SimpleType::InstanceCount);
+
+		v.pop_back();
+		EXPECT_TRUE(v.empty());
+		EXPECT_EQ(0, SimpleType::InstanceCount);
+	}
+	EXPECT_EQ(0, SimpleType::InstanceCount);
+
+	// 1-arg makeVector(MemoryResource&&)
+	alignas(uint32) byte raw[2 * sizeof(uint32)]{};
+	auto vec = makeVector<uint32>(MemoryResource{wrapMemory(raw)});
+	EXPECT_EQ(2U, vec.capacity());
+	EXPECT_TRUE(vec.empty());
+	ASSERT_TRUE(vec.emplace_back(11U).isOk());
+	EXPECT_EQ(11U, vec[0]);
+
+	// Null C-array with non-zero length fails; valid C-array succeeds
+	MemoryManager manager{64};
+	uint32 const* nullArr = nullptr;
+	EXPECT_TRUE(makeVector(manager, nullArr, 2).isError());
+
+	uint32 const items[] = {10, 20};
+	auto maybeFromC = makeVector(manager, items, 2);
+	ASSERT_TRUE(maybeFromC.isOk());
+	EXPECT_EQ(2U, maybeFromC.unwrap().size());
+	EXPECT_EQ(20U, maybeFromC.unwrap()[1]);
+
+	// Bounded MemoryManager allocation failure paths
+	MemoryManager tinyMgr{sizeof(uint32)};
+	EXPECT_TRUE(makeVector(tinyMgr, arrayView(items)).isError());
+	EXPECT_TRUE((makeVectorOf<uint32>(tinyMgr, {1U, 2U, 3U})).isError());
+}

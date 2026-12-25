@@ -768,6 +768,147 @@ TEST_F(TestResult, testRefTypesConvertionResult) {
 	EXPECT_EQ(-72, res.unwrap().x_);
 }
 
+TEST_F(TestResult, moveAndConvertErrorPreservesPayload) {
+	ASSERT_EQ(0, SimpleType::InstanceCount);
+	{
+		Result<int, SimpleType> errSrc = Err<SimpleType>({10, 20, 30});
+		Result<int, SimpleType> errMoved{mv(errSrc)};
+		ASSERT_TRUE(errMoved.isError());
+		EXPECT_EQ(SimpleType(10, 20, 30), errMoved.getError());
+
+		Result<int64, SimpleType> errConverted{mv(errMoved)};
+		ASSERT_TRUE(errConverted.isError());
+		EXPECT_EQ(SimpleType(10, 20, 30), errConverted.getError());
+	}
+	EXPECT_EQ(0, SimpleType::InstanceCount);
+}
+
+TEST_F(TestResult, swapOkErrAndErrErr) {
+	ASSERT_EQ(0, SimpleType::InstanceCount);
+	{
+		Result<int, SimpleType> okVal = Ok<int>(7);
+		Result<int, SimpleType> errVal = Err<SimpleType>({1, 2, 3});
+
+		okVal.swap(errVal);
+		ASSERT_TRUE(okVal.isError());
+		ASSERT_TRUE(errVal.isOk());
+		EXPECT_EQ(SimpleType(1, 2, 3), okVal.getError());
+		EXPECT_EQ(7, errVal.unwrap());
+
+		Result<int, SimpleType> otherErr = Err<SimpleType>({4, 5, 6});
+		okVal.swap(otherErr);
+		ASSERT_TRUE(okVal.isError());
+		ASSERT_TRUE(otherErr.isError());
+		EXPECT_EQ(SimpleType(4, 5, 6), okVal.getError());
+		EXPECT_EQ(SimpleType(1, 2, 3), otherErr.getError());
+	}
+	EXPECT_EQ(0, SimpleType::InstanceCount);
+}
+
+TEST_F(TestResult, invalidStateThrowsOnConstAndRvalueAccessors) {
+	Result<int, SimpleType> const constErr = Err<SimpleType>({1, 2, 3});
+	EXPECT_THROW(constErr.unwrap(), InvalidStateException);
+
+	auto makeErr = []() -> Result<int, SimpleType> { return Err<SimpleType>({1, 2, 3}); };
+	EXPECT_THROW(makeErr().unwrap(), InvalidStateException);
+
+	Result<int, SimpleType> errVal = Err<SimpleType>({1, 2, 3});
+	EXPECT_THROW(errVal.moveResult(), InvalidStateException);
+
+	Result<int, SimpleType> okVal = Ok<int>(42);
+	EXPECT_THROW(okVal.moveError(), InvalidStateException);
+
+	Result<int, SimpleType> const constOk = Ok<int>(42);
+	EXPECT_THROW(constOk.getError(), InvalidStateException);
+}
+
+TEST_F(TestResult, combinatorErrorPropagationAndPassThrough) {
+	{
+		Result<int, SimpleType> const constErr = Err<SimpleType>({3, 4, 5});
+		bool called = false;
+		auto const chained = constErr.then([&called](int v) -> Result<int, SimpleType> {
+			called = true;
+
+			return Ok<int>(v + 1);
+		});
+		EXPECT_FALSE(called);
+		ASSERT_TRUE(chained.isError());
+		EXPECT_EQ(SimpleType(3, 4, 5), chained.getError());
+
+		auto const voidChained = constErr.then([&called](int) -> Result<void, SimpleType> {
+			called = true;
+
+			return Ok();
+		});
+		EXPECT_FALSE(called);
+		ASSERT_TRUE(voidChained.isError());
+		EXPECT_EQ(SimpleType(3, 4, 5), voidChained.getError());
+	}
+
+	{
+		Result<int, SimpleType> errVal = Err<SimpleType>({6, 7, 8});
+		bool called = false;
+		auto const voidRes = errVal.then([&called](int) { called = true; });
+		EXPECT_FALSE(called);
+		ASSERT_TRUE(voidRes.isError());
+		EXPECT_EQ(SimpleType(6, 7, 8), voidRes.getError());
+	}
+
+	{
+		Result<int, SimpleType> okVal = Ok<int>(99);
+		bool called = false;
+		auto const mapped = okVal.mapError([&called](SimpleType const&) {
+			called = true;
+
+			return PimitiveType{0};
+		});
+		EXPECT_FALSE(called);
+		ASSERT_TRUE(mapped.isOk());
+		EXPECT_EQ(99, mapped.unwrap());
+	}
+
+	{
+		bool called = false;
+		Result<void, SimpleType> const constVoidErr = Err<SimpleType>({9, 10, 11});
+		auto const rConst = constVoidErr.then([&called]() {
+			called = true;
+
+			return 123;
+		});
+		EXPECT_FALSE(called);
+		ASSERT_TRUE(rConst.isError());
+		EXPECT_EQ(SimpleType(9, 10, 11), rConst.getError());
+
+		Result<void, SimpleType> movableVoidErr = Err<SimpleType>({12, 13, 14});
+		auto const rMove = mv(movableVoidErr).then([&called]() {
+			called = true;
+
+			return 456;
+		});
+		EXPECT_FALSE(called);
+		ASSERT_TRUE(rMove.isError());
+		EXPECT_EQ(SimpleType(12, 13, 14), rMove.getError());
+	}
+
+	{
+		bool called = false;
+		Result<void, SimpleType> voidOk = Ok();
+		auto const recovered = voidOk.orElse([&called](SimpleType const&) {
+			called = true;
+		});
+		EXPECT_FALSE(called);
+		EXPECT_TRUE(recovered.isOk());
+
+		auto const mapped = voidOk.mapError([&called](SimpleType const&) {
+			called = true;
+
+			return PimitiveType{1};
+		});
+		EXPECT_FALSE(called);
+		EXPECT_TRUE(mapped.isOk());
+	}
+}
+
 
 
 std::ostream& operator<<(std::ostream& ostr, const TestResult::SomeTestType& t) {

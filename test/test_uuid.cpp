@@ -230,3 +230,31 @@ TEST(TestUUID, testContainerReq) {
         }
     }
 }
+
+TEST(TestUUID, makeFromWordsSwapLessThanAndMutableIndex) {
+	auto u1 = makeUUID(0x01020304U, 0x05060708U, 0x090A0B0CU, 0x0D0E0F10U);
+	auto u2 = makeUUID(0x11121314U, 0x15161718U, 0x191A1B1CU, 0x1D1E1F20U);
+
+	EXPECT_FALSE(u1.isNull());
+	EXPECT_NE(u1, u2);
+
+	auto const originalByte0 = u1[0];
+	u1[0] = 0xAA;
+	EXPECT_EQ(0xAA, u1[0]);
+	u1[0] = originalByte0;
+
+	// Ordering and swap
+	byte const lowBytes[16] = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1};
+	byte const highBytes[16] = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2};
+	UUID low{lowBytes};
+	UUID high{highBytes};
+
+	EXPECT_TRUE(low < high);
+	EXPECT_FALSE(high < low);
+	EXPECT_FALSE(low < low);
+
+	swap(low, high);
+	EXPECT_TRUE(high < low);
+	EXPECT_EQ(UUID{highBytes}, low);
+	EXPECT_EQ(UUID{lowBytes}, high);
+}

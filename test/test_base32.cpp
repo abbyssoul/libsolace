@@ -299,3 +299,16 @@ TEST(TestBase32Hex, roundTripAllByteValues) {
 	ASSERT_TRUE(Base32hexDecoder{decodedWriter}.write(encoded.data()));
 	EXPECT_EQ(wrapMemory(data), decoded.data());
 }
+
+TEST(TestBase32Hex, virtualEncodedSize) {
+	auto buffer = ByteBuffer<16>{};
+	auto writer = ByteWriter{buffer};
+
+	Base32hexEncoder encoder{writer};
+	Encoder const& encBase = encoder;
+	EXPECT_EQ(8U, encBase.encodedSize(wrapMemory("fooba", 5)));
+
+	Base32hexDecoder decoder{writer};
+	Encoder const& decBase = decoder;
+	EXPECT_EQ(5U, decBase.encodedSize(StringLiteral{"CPNMUOJ1"}.view()));
+}

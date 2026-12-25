@@ -284,3 +284,49 @@ TEST(TestDictionary, rejectsMisalignedStorageBeforeTakingEitherResource) {
 	EXPECT_EQ(sizeof(uint32), keys.size());
 	EXPECT_EQ(sizeof(uint32), values.size());
 }
+
+TEST(TestDictionary, putOverflowAndRollbackKeepsKeysAndValuesInSync) {
+	ASSERT_EQ(0, SimpleType::InstanceCount);
+	{
+		// Valid MemoryResource-backed dictionary where key capacity (1) < value capacity (2)
+		alignas(uint32) byte	 keysBuf[sizeof(uint32)]{};
+		alignas(SimpleType) byte valuesBuf[2 * sizeof(SimpleType)]{};
+
+		auto maybeDict = makeDictionary<uint32, SimpleType>(MemoryResource{wrapMemory(keysBuf)},
+															MemoryResource{wrapMemory(valuesBuf)});
+		ASSERT_TRUE(maybeDict.isOk());
+		auto& dict = maybeDict.unwrap();
+
+		ASSERT_TRUE(dict.put(1U, SimpleType{1, 2, 3}).isOk());
+		EXPECT_EQ(1U, dict.size());
+		EXPECT_EQ(1, SimpleType::InstanceCount);
+
+		// Rvalue put: value fits, key overflows -> value must be popped back
+		EXPECT_TRUE(dict.put(2U, SimpleType{4, 5, 6}).isError());
+		EXPECT_EQ(1U, dict.size());
+		EXPECT_EQ(1U, dict.keys().size());
+		EXPECT_EQ(1U, dict.values().size());
+		EXPECT_EQ(1, SimpleType::InstanceCount);
+
+		// Variadic emplace put: value fits, key overflows -> value must be popped back
+		EXPECT_TRUE(dict.put(3U, 7, 8, 9).isError());
+		EXPECT_EQ(1U, dict.size());
+		EXPECT_EQ(1U, dict.keys().size());
+		EXPECT_EQ(1U, dict.values().size());
+		EXPECT_EQ(1, SimpleType::InstanceCount);
+	}
+	EXPECT_EQ(0, SimpleType::InstanceCount);
+
+	{
+		// Variadic put when values storage itself is full
+		auto maybeDict = makeDictionary<int32, SimpleType>(1);
+		ASSERT_TRUE(maybeDict.isOk());
+		auto& dict = maybeDict.unwrap();
+
+		ASSERT_TRUE(dict.put(1, 10, 20, 30).isOk());
+		EXPECT_TRUE(dict.put(2, 40, 50, 60).isError());
+		EXPECT_EQ(1U, dict.size());
+		EXPECT_EQ(1, SimpleType::InstanceCount);
+	}
+	EXPECT_EQ(0, SimpleType::InstanceCount);
+}

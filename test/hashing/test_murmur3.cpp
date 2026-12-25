@@ -141,3 +141,10 @@ TEST(TestHashingMurmur3, hashNumbers128) {
                                         0xab, 0xf5, 0xd5, 0xa2, 0x27, 0xca, 0x4f, 0x77}),
                             Murmur3_128(0).update(wrapMemory(message, sizeof(message) - 1)).digest());
 }
+
+TEST(TestHashingMurmur3, hash15ByteTail128) {
+	char const message[] = "123456789012345";
+	EXPECT_EQ(std::initializer_list<byte>({0xd6, 0xcf, 0xaf, 0xa2, 0xae, 0x01, 0x70, 0x88,
+										   0xb3, 0x01, 0x08, 0x4f, 0x36, 0x26, 0xc3, 0x1e}),
+			  Murmur3_128(0).update(wrapMemory(message, sizeof(message) - 1)).digest());
+}

@@ -120,4 +120,97 @@ TEST_F(TestStringBuilder, testToString) {
     EXPECT_EQ(StringView(someConstString), str);
 }
 
+TEST_F(TestStringBuilder, testMeasureFormatted) {
+	EXPECT_EQ(1U, StringBuilder::measure('x'));
+	EXPECT_EQ(5U, StringBuilder::measure(StringView{"hello"}));
+	EXPECT_EQ(6U, StringBuilder::measure("hello"));
+
+	EXPECT_EQ(5U, StringBuilder::measureFormatted(uint16{65535}));
+	EXPECT_EQ(10U, StringBuilder::measureFormatted(uint32{4294967295U}));
+	EXPECT_EQ(11U, StringBuilder::measureFormatted(uint64{12345678901ULL}));
+	EXPECT_EQ(6U, StringBuilder::measureFormatted(int16{-32768}));
+	EXPECT_EQ(7U, StringBuilder::measureFormatted(int32{-123456}));
+	EXPECT_EQ(12U, StringBuilder::measureFormatted(int64{-12345678901LL}));
+}
+
+TEST_F(TestStringBuilder, testMutableMemoryViewConstructionAndSwap) {
+	byte rawA[32] = {0};
+	byte rawB[32] = {0};
+
+	StringBuilder sbA{wrapMemory(rawA), StringView{"alpha"}};
+	StringBuilder sbB{wrapMemory(rawB), StringView{"beta"}};
+
+	EXPECT_EQ(5U, sbA.length());
+	EXPECT_EQ(27U, sbA.remaining());
+	EXPECT_EQ(StringView{"alpha"}, sbA.view());
+
+	swap(sbA, sbB);
+	EXPECT_EQ(StringView{"beta"}, sbA.view());
+	EXPECT_EQ(StringView{"alpha"}, sbB.view());
+
+	sbA = mv(sbB);
+	EXPECT_EQ(StringView{"alpha"}, sbA.view());
+}
+
+TEST_F(TestStringBuilder, testAppendVariantsAndBuild) {
+	auto maybeMem = _memoryManager.allocate(64);
+	ASSERT_TRUE(maybeMem.isOk());
+
+	auto maybePiece = makeString("!");
+	ASSERT_TRUE(maybePiece.isOk());
+
+	StringBuilder sb{maybeMem.moveResult()};
+	sb.append('A')
+			.append(Char{StringView{"€"}.view()})
+			.append(StringView{":"})
+			.append(uint16{12})
+			.append(',')
+			.append(uint32{345})
+			.append(',')
+			.append(uint64{67890})
+			.appendFormat(StringView{"-"})
+			.append(maybePiece.unwrap());
+
+	EXPECT_EQ(StringView{"A€:12,345,67890-!"}, sb.view());
+
+	auto const built = sb.build();
+	EXPECT_EQ(StringView{"A€:12,345,67890-!"}, built.view());
+}
+
+TEST_F(TestStringBuilder, testAppendOverflowDoesNotAdvance) {
+	byte raw[4] = {0};
+	StringBuilder sb{wrapMemory(raw)};
+	sb.append(uint32{12345});  // Needs 6 bytes with NUL; must not advance
+	EXPECT_TRUE(sb.empty());
+	EXPECT_EQ(0U, sb.length());
+}
+
+TEST_F(TestStringBuilder, testSubstringAndIndexOf) {
+	byte raw[32] = {0};
+	StringBuilder sb{wrapMemory(raw), StringView{"ab€cd"}};
+
+	EXPECT_EQ(StringView{"ab"}, sb.substring(0, 2));
+	EXPECT_EQ(StringView{"cd"}, sb.substring(5, 7));
+
+	auto const idxFirst = sb.indexOf(Char{'a'});
+	ASSERT_TRUE(idxFirst.isSome());
+	EXPECT_EQ(0U, idxFirst.get());
+
+	auto const idxEuro = sb.indexOf(Char{StringView{"€"}.view()});
+	ASSERT_TRUE(idxEuro.isSome());
+	EXPECT_EQ(2U, idxEuro.get());
+
+	auto const idxLast = sb.indexOf(Char{'d'});
+	ASSERT_TRUE(idxLast.isSome());
+	EXPECT_EQ(6U, idxLast.get());
+
+	EXPECT_TRUE(sb.indexOf(Char{'a'}, 1).isNone());
+	EXPECT_TRUE(sb.indexOf(Char{'z'}).isNone());
+	EXPECT_TRUE(sb.indexOf(Char{'a'}, sb.length()).isNone());
+
+	// Invalid UTF-8 continuation byte has 0 byte-length
+	byte const invalidUtf8[] = {0x80};
+	EXPECT_TRUE(sb.indexOf(Char{wrapMemory(invalidUtf8)}).isNone());
+}
+
 const char* TestStringBuilder::someConstString = "Some static string";

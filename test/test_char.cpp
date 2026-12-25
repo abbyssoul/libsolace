@@ -72,6 +72,68 @@ TEST(TestChar, testConstruction) {
 }
 
 TEST(TestChar, testAssignment) {
+	Char a{'a'};
+	Char b{'z'};
+
+	a = b;
+	EXPECT_EQ(Char{'z'}, a);
+
+	Char c{'x'};
+	swap(a, c);
+	EXPECT_EQ(Char{'x'}, a);
+	EXPECT_EQ(Char{'z'}, c);
+}
+
+TEST(TestChar, characterPredicatesAndCaseConversion) {
+	EXPECT_TRUE(Char{'5'}.isDigit());
+	EXPECT_FALSE(Char{'a'}.isDigit());
+
+	EXPECT_TRUE(Char{'f'}.isXDigit());
+	EXPECT_TRUE(Char{'9'}.isXDigit());
+	EXPECT_FALSE(Char{'g'}.isXDigit());
+
+	EXPECT_TRUE(Char{'A'}.isLetter());
+	EXPECT_FALSE(Char{'7'}.isLetter());
+
+	EXPECT_TRUE(Char{'7'}.isLetterOrDigit());
+	EXPECT_TRUE(Char{'k'}.isLetterOrDigit());
+	EXPECT_FALSE(Char{'!'}.isLetterOrDigit());
+
+	EXPECT_TRUE(Char{'Q'}.isUpperCase());
+	EXPECT_FALSE(Char{'q'}.isUpperCase());
+
+	EXPECT_TRUE(Char{'q'}.isLowerCase());
+	EXPECT_FALSE(Char{'Q'}.isLowerCase());
+
+	EXPECT_TRUE(Char{' '}.isWhitespace());
+	EXPECT_TRUE(Char{'\t'}.isWhitespace());
+	EXPECT_FALSE(Char{'x'}.isWhitespace());
+
+	EXPECT_TRUE(Char{'_'}.isSymbol());
+	EXPECT_TRUE(Char{'9'}.isSymbol());
+	EXPECT_FALSE(Char{'-'}.isSymbol());
+
+	EXPECT_TRUE(Char{'_'}.isFirstSymbol());
+	EXPECT_TRUE(Char{'a'}.isFirstSymbol());
+	EXPECT_FALSE(Char{'9'}.isFirstSymbol());
+
+	EXPECT_TRUE(Char{'\n'}.isNewLine());
+	EXPECT_FALSE(Char{'\r'}.isNewLine());
+
+	EXPECT_TRUE(Char{'\n'}.isCntrl());
+	EXPECT_FALSE(Char{'A'}.isCntrl());
+
+	EXPECT_TRUE(Char{'!'}.isGraphical());
+	EXPECT_FALSE(Char{' '}.isGraphical());
+
+	EXPECT_TRUE(Char{' '}.isPrintable());
+	EXPECT_FALSE(Char{'\n'}.isPrintable());
+
+	EXPECT_TRUE(Char{','}.isPunctuation());
+	EXPECT_FALSE(Char{'a'}.isPunctuation());
+
+	EXPECT_EQ(Char{'a'}, Char{'A'}.toLower());
+	EXPECT_EQ(Char{'A'}, Char{'a'}.toUpper());
 }
 
 TEST(TestChar, testEquality) {

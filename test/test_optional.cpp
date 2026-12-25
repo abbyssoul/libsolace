@@ -630,3 +630,53 @@ TEST_F(TestOptional, refTypes) {
 	EXPECT_EQ(3213, valueRef.x_);
 	EXPECT_EQ(1, MoveOnlyType::InstanceCount);
 }
+
+TEST_F(TestOptional, moveAssignAndSwapAllStatesNonTrivial) {
+	ASSERT_EQ(0, SimpleType::InstanceCount);
+	{
+		// some = some
+		Optional<SimpleType> a{in_place, 1, 2, 3};
+		Optional<SimpleType> b{in_place, 4, 5, 6};
+		EXPECT_EQ(2, SimpleType::InstanceCount);
+
+		a = mv(b);
+		ASSERT_TRUE(a.isSome());
+		EXPECT_EQ(SimpleType(4, 5, 6), a.get());
+		EXPECT_EQ(2, SimpleType::InstanceCount);
+
+		// some = none
+		Optional<SimpleType> empty{};
+		a = mv(empty);
+		EXPECT_TRUE(a.isNone());
+		EXPECT_TRUE(empty.isSome());
+		EXPECT_EQ(SimpleType(4, 5, 6), empty.get());
+		EXPECT_EQ(2, SimpleType::InstanceCount);
+	}
+	EXPECT_EQ(0, SimpleType::InstanceCount);
+
+	{
+		// swap(some, some)
+		Optional<SimpleType> a{in_place, 10, 20, 30};
+		Optional<SimpleType> b{in_place, 40, 50, 60};
+		a.swap(b);
+		ASSERT_TRUE(a.isSome());
+		ASSERT_TRUE(b.isSome());
+		EXPECT_EQ(SimpleType(40, 50, 60), a.get());
+		EXPECT_EQ(SimpleType(10, 20, 30), b.get());
+		EXPECT_EQ(2, SimpleType::InstanceCount);
+
+		// swap(some, none)
+		Optional<SimpleType> empty{};
+		a.swap(empty);
+		EXPECT_TRUE(a.isNone());
+		ASSERT_TRUE(empty.isSome());
+		EXPECT_EQ(SimpleType(40, 50, 60), empty.get());
+		EXPECT_EQ(2, SimpleType::InstanceCount);
+	}
+	EXPECT_EQ(0, SimpleType::InstanceCount);
+}
+
+TEST_F(TestOptional, moveFromNoneThrows) {
+	Optional<SimpleType> empty{};
+	EXPECT_THROW(empty.move(), InvalidStateException);
+}

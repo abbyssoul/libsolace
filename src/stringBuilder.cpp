@@ -166,14 +166,14 @@ StringBuilder::indexOf(Char ch, size_type fromIndex) const noexcept {
 	auto b = wrapMemory(buffer).slice(0, chSize);
 
 	auto reader = ByteReader{_buffer.viewWritten()};
-	for (size_type i = fromIndex; i + chSize < reader.limit(); ++i) {
+	for (size_type i = fromIndex; i + chSize <= reader.limit(); ++i) {
 		b.fill(0);
 		reader.read(i, b);
 
-        if (ch.equals(b)) {
-            return Optional<size_type>(i);
-        }
-    }
+		if (ch.equals(b)) {
+			return Optional<size_type>(i);
+		}
+	}
 
     return none;
 }

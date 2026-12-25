@@ -257,6 +257,15 @@ TEST(TestVersion, parsingRejectsMalformedNumbers) {
     EXPECT_TRUE(Version::parse("1.2.").isError());
     EXPECT_TRUE(Version::parse("4294967296.0.0").isError());  // Does not fit uint32
     EXPECT_TRUE(Version::parse("4294967295.0.0").isOk());
+    EXPECT_TRUE(Version::parse("1.2.3+build1+extra").isError());
+}
+
+TEST(TestVersion, buildVersionMatchesLibraryMacros) {
+	auto const buildVer = getBuildVersion();
+	EXPECT_TRUE(buildVer.majorNumber > 0 || buildVer.minorNumber > 0 || buildVer.patchNumber > 0);
+	auto const roundTrip = Version::parse(buildVer.toString().view());
+	ASSERT_TRUE(roundTrip.isOk());
+	EXPECT_EQ(buildVer, roundTrip.unwrap());
 }
 
 /**

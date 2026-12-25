@@ -5,6 +5,7 @@ set(TEST_SOURCE_FILES
         ci/teamcity_gtest.cpp
 
         test_atom.cpp
+        test_assert.cpp
         test_stringView.cpp
         test_variableSpan.cpp
         test_error.cpp

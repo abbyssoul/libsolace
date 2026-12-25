@@ -402,3 +402,23 @@ TEST(TestMemoryview, advanceFrom) {
 	EXPECT_EQ(memSlice.end(), memSlice.advanceFrom(memSlice.end(), 3));
 
 }
+
+TEST(TestMemoryView, offsetAddressEqualsAndLock) {
+	byte rawA[16] = {0};
+	byte rawB[8] = {0};
+	auto viewA = wrapMemory(rawA);
+	auto viewB = wrapMemory(rawB);
+
+	auto const maybeOff = viewA.offsetAddress(4);
+	ASSERT_TRUE(maybeOff.isSome());
+	EXPECT_EQ(static_cast<void*>(rawA + 4), maybeOff.get());
+
+	EXPECT_FALSE(viewA.equals(viewB));
+	EXPECT_TRUE(viewA.equals(viewA));
+
+	auto maybeLock = viewA.lock();
+	if (maybeLock.isOk()) {
+		auto movedLock = maybeLock.moveResult();
+		(void)movedLock;
+	}
+}

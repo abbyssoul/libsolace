@@ -83,3 +83,25 @@ TEST(TestHashingSHA256, hashMessageDigest) {
                                         0xF6, 0xEC, 0xED, 0xD4, 0x19, 0xDB, 0x06, 0xC1}),
                             hash.digest());
 }
+
+TEST(TestHashingSHA256, updateFromByteReaderAndIterateDigest) {
+	Sha256 hash;
+	char const message[] = "abc";
+	ByteReader reader{wrapMemory(message, sizeof(message) - 1)};
+
+	hash.update(reader);
+	EXPECT_EQ(0U, reader.remaining());
+
+	auto const digest = hash.digest();
+	byte const expected[] = {0xBA, 0x78, 0x16, 0xBF, 0x8F, 0x01, 0xCF, 0xEA,
+							 0x41, 0x41, 0x40, 0xDE, 0x5D, 0xAE, 0x22, 0x23,
+							 0xB0, 0x03, 0x61, 0xA3, 0x96, 0x17, 0x7A, 0x9C,
+							 0xB4, 0x10, 0xFF, 0x61, 0xF2, 0x00, 0x15, 0xAD};
+	EXPECT_EQ(sizeof(expected), digest.size());
+
+	MessageDigest::size_type idx = 0;
+	for (auto const b : digest) {
+		EXPECT_EQ(expected[idx++], b);
+	}
+	EXPECT_EQ(sizeof(expected), idx);
+}

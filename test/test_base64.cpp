@@ -343,6 +343,19 @@ TEST(TestBase64, decodingPartialMessage) {
 	EXPECT_EQ(wrapMemory("foo", 3), writer.viewWritten());
 }
 
+TEST(TestBase64, virtualEncodedSize) {
+	auto buffer = ByteBuffer<16>{};
+	auto writer = ByteWriter{buffer};
+
+	Base64Encoder encoder{writer};
+	Encoder const& encBase = encoder;
+	EXPECT_EQ(4U, encBase.encodedSize(wrapMemory("foo", 3)));
+
+	Base64Decoder decoder{writer};
+	Encoder const& decBase = decoder;
+	EXPECT_EQ(3U, decBase.encodedSize(StringLiteral{"Zm9v"}.view()));
+}
+
 
 TEST(TestBase64, decodingIntoSmallerBufferErrors) {
 	auto buffer = ByteBuffer<2>{};
