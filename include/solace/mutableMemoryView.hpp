@@ -65,8 +65,8 @@ public:
      * @throws IllegalArgumentException if the `data` is nullptr while size is non-zero.
      */
 	MutableMemoryView(MutableMemoryAddress data, size_type dataSize)
-		: MemoryView{data, dataSize}
-    {}
+		: MemoryView{MutableTag{}, data, dataSize}
+	{}
 
 
     using MemoryView::equals;

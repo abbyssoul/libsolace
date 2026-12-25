@@ -226,6 +226,16 @@ public:
 	Result<Lock, class Error> lock();
 
 
+protected:
+	struct MutableTag {};
+
+	MemoryView(MutableTag, MutableMemoryAddress data, size_type dataSize)
+		: _size{dataSize}
+		, _dataAddress{data}
+	{
+		assertTrue(_dataAddress || _size == 0, "data");
+	}
+
 private:
 
 	size_type		_size{};

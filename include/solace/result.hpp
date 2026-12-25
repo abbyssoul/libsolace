@@ -224,16 +224,27 @@ public:
      */
 	Result(Result&& rhs) noexcept(std::is_nothrow_move_constructible<V>::value &&
 								  std::is_nothrow_move_constructible<E>::value)
-		: _engaged(rhs.isOk() ? emplaceValue(mv(rhs._value)) : emplaceError(mv(rhs._error)))
-	{}
+		: _engaged{rhs.isOk()}
+	{
+		if (_engaged) {
+			ctor(_value, mv(rhs._value));
+		} else {
+			ctor(_error, mv(rhs._error));
+		}
+	}
 
 	template<typename DV,
 			 typename x = typename std::enable_if_t<std::is_constructible_v<V, DV>, DV>
 			 >
 	Result(Result<DV, E>&& rhs) noexcept
-		: _engaged(rhs.isOk() ? emplaceValue(mv(rhs._value)) : emplaceError(mv(rhs._error)))
+		: _engaged{rhs.isOk()}
 	{
-    }
+		if (_engaged) {
+			ctor(_value, mv(rhs._value));
+		} else {
+			ctor(_error, mv(rhs._error));
+		}
+	}
 
 	Result& operator= (Result&& rhs) noexcept {
 		return swap(rhs);
@@ -274,33 +285,39 @@ public:
 
 
 	template<typename CanBeV>
-	constexpr Result(types::OkTag, CanBeV&& value) noexcept(std::is_nothrow_move_constructible<V>::value)
-		:_engaged{emplaceValue(fwd<CanBeV>(value))}
-    {}
+	constexpr Result(types::OkTag, CanBeV&& value) noexcept(std::is_nothrow_constructible_v<V, CanBeV>)
+		: _engaged{true}
+		, _value{fwd<CanBeV>(value)}
+	{}
 
 
 	template<typename CanBeE>
-	constexpr Result(types::ErrTag, CanBeE&& value) noexcept(std::is_nothrow_move_constructible<E>::value)
-		:_engaged{emplaceError(fwd<CanBeE>(value))}
-    {}
+	constexpr Result(types::ErrTag, CanBeE&& value) noexcept(std::is_nothrow_constructible_v<E, CanBeE>)
+		: _engaged{false}
+		, _error{fwd<CanBeE>(value)}
+	{}
 
 
 	template<typename...Args>
 	constexpr Result(types::OkTag, InPlace, Args&&...args)
-		: _engaged{emplaceValue(fwd<Args>(args)...)}
+		: _engaged{true}
+		, _value{fwd<Args>(args)...}
 	{}
 
 	template<typename...Args>
 	constexpr Result(types::ErrTag, InPlace, Args&&...args)
-		: _engaged{emplaceError(fwd<Args>(args)...)}
+		: _engaged{false}
+		, _error{fwd<Args>(args)...}
 	{}
 
 	constexpr Result(RefOrRValue<V> value) noexcept(std::is_nothrow_move_constructible<V>::value)
-		: _engaged{emplaceValue(static_cast<RefOrRValue<V>>(value))}
+		: _engaged{true}
+		, _value{static_cast<RefOrRValue<V>>(value)}
 	{}
 
 	constexpr Result(RefOrRValue<E> value) noexcept(std::is_nothrow_move_constructible<E>::value)
-		: _engaged{emplaceError(static_cast<RefOrRValue<E>>(value))}
+		: _engaged{false}
+		, _error{static_cast<RefOrRValue<E>>(value)}
 	{}
 
 public:
@@ -417,10 +434,10 @@ public:
     std::enable_if_t<ResT::value, typename ResT::type>
     then(F&& f) && {
         if (isOk()) {
-            return f(mv(_value));
+            return f(mv(valueRef()));
         }
 
-		return typename ResT::type{types::errTag, mv(_error)};
+		return typename ResT::type{types::errTag, mv(errorRef())};
     }
 
     template<typename F,
@@ -429,10 +446,10 @@ public:
     std::enable_if_t<ResT::value, typename ResT::type>
     then(F&& f) & {
         if (isOk()) {
-            return f(_value);
+            return f(valueRef());
         }
 
-		return typename ResT::type{types::errTag, _error};
+		return typename ResT::type{types::errTag, errorRef()};
     }
 
     template<typename F,
@@ -441,10 +458,10 @@ public:
     std::enable_if_t<ResT::value, typename ResT::type>
     then(F&& f) const& {
         if (isOk()) {
-            return f(_value);
+            return f(valueRef());
         }
 
-		return typename ResT::type{types::errTag, _error};
+		return typename ResT::type{types::errTag, errorRef()};
     }
 
 
@@ -454,10 +471,10 @@ public:
     std::enable_if_t<!std::is_same<R, void>::value && !isResult<V, E, R>::value,  Result<R, E>>
     then(F&& f) {
         if (isOk()) {
-			return Result<R, E>{types::okTag, f(mv(_value))};
+			return Result<R, E>{types::okTag, f(mv(valueRef()))};
         }
 
-		return Result<R, E>{types::errTag, mv(_error)};
+		return Result<R, E>{types::errTag, mv(errorRef())};
     }
 
 
@@ -473,7 +490,7 @@ public:
             return Result<void, E>{none};
         }
 
-        return Result<void, E>{mv(_error)};
+        return Result<void, E>{mv(errorRef())};
     }
 
 
@@ -514,10 +531,10 @@ public:
              typename EE = typename error_result_wrapper<RE>::type>
     Result<V, EE> mapError(F&& f) && {
         if (isOk()) {
-			return Result<V, EE>{types::okTag, mv(_value)};
+			return Result<V, EE>{types::okTag, mv(valueRef())};
         }
 
-		return Result<V, EE>{types::errTag, f(mv(_error))};
+		return Result<V, EE>{types::errTag, f(mv(errorRef()))};
     }
 
     template<typename F,
@@ -553,19 +570,15 @@ private:
     }
 
 	template<typename ...XV>
-	bool emplaceValue(XV&&...args) {
+	void emplaceValue(XV&&...args) {
 		ctor(_value, fwd<XV>(args)...);
 		_engaged = true;
-
-		return _engaged;
 	}
 
 	template<typename ...XE>
-	bool emplaceError(XE&&...args) {
+	void emplaceError(XE&&...args) {
 		ctor(_error, fwd<XE>(args)...);
 		_engaged = false;
-
-		return _engaged;
 	}
 
 	template<typename XV>
@@ -582,8 +595,8 @@ private:
 
 private:
 
-    template<typename DV, typename DE>
-    friend class Result;
+	template<typename DV, typename DE>
+	friend class Result;
 
 	using mutable_value = std::remove_cv_t<value_type>;
 	using StoredValue_type = std::conditional_t<std::is_reference_v<value_type>,
@@ -595,6 +608,25 @@ private:
 	using StoredError_type = std::conditional_t<std::is_reference_v<error_type>,
 			  std::reference_wrapper<std::decay_t<error_type>>,
 			  mutable_error>;
+
+	// Under GCC with -O3 -fsanitize=address, ASan stack markers run before -Wmaybe-uninitialized
+	// and prevent constant-folding _engaged, causing false positives on the inactive union member.
+	template <typename T>
+	static T& activeMember(T& member) noexcept {
+#if defined(__GNUC__) && !defined(__clang__) && defined(__SANITIZE_ADDRESS__)
+		auto* p = std::addressof(member);
+		__asm__("" : "+r"(p));
+
+		return *p;
+#else
+		return member;
+#endif  // __GNUC__ && !__clang__ && __SANITIZE_ADDRESS__
+	}
+
+	StoredValue_type& valueRef() noexcept { return activeMember(_value); }
+	StoredValue_type const& valueRef() const noexcept { return activeMember(_value); }
+	StoredError_type& errorRef() noexcept { return activeMember(_error); }
+	StoredError_type const& errorRef() const noexcept { return activeMember(_error); }
 
 	bool _engaged{false};
 	union {
