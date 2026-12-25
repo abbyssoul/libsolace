@@ -20,6 +20,7 @@ set(TEST_SOURCE_FILES
         test_array.cpp
         test_arrayView.cpp
         test_vector.cpp
+        test_inplaceVector.cpp
         test_dictionary.cpp
         test_base16.cpp
         test_base32.cpp

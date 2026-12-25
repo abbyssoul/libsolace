@@ -62,6 +62,27 @@ main() {
 }
 ```
 
+## Containers
+
+Unlike `std::` containers (`std::vector`, `std::string`, `std::map`), libsolace containers never
+allocate implicitly and never grow past their initial capacity. Storage is either inline inside the
+object (compile-time capacity) or allocated once upfront through a `MemoryManager` (runtime capacity),
+and overflow is reported through `Result<T, Error>` instead of throwing `std::bad_alloc`.
+
+| Container | Capacity | Storage | Live elements | Copy / Move |
+| --- | --- | --- | --- | --- |
+| `MemoryView`, `ArrayView<T>`, `StringView` | Runtime | Borrowed | `size()` | Trivially copyable |
+| `ByteBuffer<N>` | Compile-time (`N` B) | Inline `byte[N]` | `0..N` bytes | Copyable value |
+| `InplaceVector<T, N>` | Compile-time (`N`) | Inline aligned `T` | `0..N` | Follows `T` |
+| `Array<T>` | Runtime | `MemoryResource` | Fixed `size()` | Move-only |
+| `Vector<T>` | Runtime | `MemoryResource` | `0..capacity()` | Move-only |
+| `Dictionary<K, V>` | Runtime | Two `Vector`s | `0..capacity()` | Move-only |
+| `String` | Runtime (≤ 65,535 B) | `MemoryResource` or literal | Immutable | Move-only |
+
+`Array<T>`, `Vector<T>`, and `InplaceVector<T, N>` all expose `view()` returning `ArrayView<T>`, so
+algorithms can take `ArrayView<T const>` without depending on how the caller stores elements.
+See [the containers guide](docs/collections.md) for when to use each type and examples.
+
 ## Ownership and limits
 
 - `MemoryResource` can own storage through a disposer. `MemoryView`, `StringView` and `ArrayView`
@@ -69,10 +90,10 @@ main() {
 - `MemoryManager` has a stable address. It cannot be moved or swapped and must outlive all its
   allocations. Serialize access to a shared manager, including releases. Locking a manager rejects
   new allocations through that manager. Some convenience factories use the system heap manager.
-- `Array<T>` constructs a fixed number of elements. `Vector<T>` starts empty and grows only to its
-  initial capacity. `array.slice(from, to)` borrows a half-open range from an lvalue.
+- `Array<T>` constructs a fixed number of elements. `Vector<T>` and `InplaceVector<T, N>` start empty
+  and grow only to their capacity. `slice(from, to)` borrows a half-open range from an lvalue.
   Use `makeArray(manager, slice)` for an independent copy. The resource overloads that accept a size
-  adopt already constructed elements. Supply aligned storage yourself for over-aligned types.
+  adopt already constructed elements. Supply aligned storage yourself for over-aligned `Array`/`Vector` types.
 - `StringView` stores at most 65,535 bytes. Include `<solace/error.hpp>` and use
   `makeStringView(pointer, byteCount)` for external text. Check the result before parsing.
   Direct construction with an invalid range is a contract violation and can throw.
