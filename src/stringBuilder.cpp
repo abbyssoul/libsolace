@@ -181,6 +181,6 @@ StringBuilder::indexOf(Char ch, size_type fromIndex) const noexcept {
 
 String
 StringBuilder::build() {
-	auto const resultStringSize = length();  // Note we need to store size temporerely as buffer gets moved out.
+	auto const resultStringSize = length();  // Note we need to store size temporarily as buffer gets moved out.
 	return { _buffer.moveResource(), resultStringSize };
 }

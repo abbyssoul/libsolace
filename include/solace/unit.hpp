@@ -28,7 +28,7 @@
 namespace Solace {
 
 /**
- * Unit type is a "void" of functinal programming
+ * Unit type is a "void" of functional programming
  *
  * Unlike void in C++ an object of type Unit can actually be created.
  * Such object is identical to all other instances of this type.

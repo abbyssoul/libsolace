@@ -259,7 +259,7 @@ using OptionalEnableCopyMove = EnableCopyMove<std::is_copy_constructible_v<V> &&
 /** Optional monad
  * One can think of optional as a list that contains at most 1 item but can be empty as well.
  * This concept allows for a better expression of situation when value might not be present.
- * That it why using Optional should be prefered to returning null.
+ * That it why using Optional should be preferred to returning null.
  *
  * Optional is a monad that represent a optionality of value returned by a function.
     Parameterized type: Optional<T>
@@ -541,10 +541,10 @@ bool operator!= (T const& value, Optional<T> const& a) { return a.isNone() || (*
 
 
 template<typename T>
-T operator|| (Optional<T>& maybaValue, T& value) { return maybaValue.orElse(value); }
+T operator|| (Optional<T>& maybeValue, T& value) { return maybeValue.orElse(value); }
 
 template<typename T>
-const T operator|| (Optional<T> const& maybaValue, T const& value) { return maybaValue.orElse(value); }
+const T operator|| (Optional<T> const& maybeValue, T const& value) { return maybeValue.orElse(value); }
 
 
 template<typename T>

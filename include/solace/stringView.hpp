@@ -156,7 +156,7 @@ struct LIFETIME_HINT_POINTER(char) StringView {
      */
     bool endsWith(StringView suffix) const noexcept;
 
-    /** Index of the first occurrence of the given sub sequance.
+    /** Index of the first occurrence of the given sub sequence.
      *
      * Returns the index within this string of the first occurrence of the
      * give substring.
@@ -183,7 +183,7 @@ struct LIFETIME_HINT_POINTER(char) StringView {
      */
     Optional<size_type> indexOf(value_type ch, size_type fromIndex = 0) const noexcept;
 
-    /** Index of the last occurrence of the given sub sequance.
+    /** Index of the last occurrence of the given sub sequence.
      * Returns the last index within this string of the of the give substring.
 	 * @param str A string to look for in this string view.
 	 * @param fromIndex An offset into this string view to start looking for a substring.
@@ -244,7 +244,7 @@ struct LIFETIME_HINT_POINTER(char) StringView {
     StringView trim() const noexcept;
 
     /**
-     * Returns a sub-string with leading and trailing occurance of the given character skipped.
+     * Returns a sub-string with leading and trailing occurrence of the given character skipped.
      */
     StringView trim(value_type delim) const noexcept;
 
@@ -301,8 +301,8 @@ struct LIFETIME_HINT_POINTER(char) StringView {
         auto const delimLength = delim.size();
         auto const thisSize = size();
 
-		/// A case of delimenter being longer then the string it self.
-		/// We can't possibly split the string as there can be no occurances of such delimeter.
+		/// A case of delimeter being longer then the string it self.
+		/// We can't possibly split the string as there can be no occurrences of such delimeter.
         if (thisSize < delimLength) {
 			cb(*this);
 

@@ -47,7 +47,7 @@ base16DecodeByte(byte high, byte low) noexcept;
 /**
  * RFC-4648 compatible Base16 encoder.
  * Base16 encoder is a wrapper around ByteWriter that
- * encodes bytes using base16 before writing them into destanation buffer.
+ * encodes bytes using base16 before writing them into destination buffer.
  */
 struct Base16Encoder final : public Encoder {
     using Encoder::size_type;
@@ -87,7 +87,7 @@ auto base16Encode(MemoryView src) noexcept {
 /**
  * RFC-4648 compatible Base16 decoder.
  * Base16 decoder is a wrapper around ByteWriter that
- * decodes bytes using base16 before writing them into destanation buffer.
+ * decodes bytes using base16 before writing them into destination buffer.
  */
 struct Base16Decoder final
 		: public Encoder {

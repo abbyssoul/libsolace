@@ -32,8 +32,8 @@ namespace Solace {
 
 /**
  * A wrapper for c-style arrays.
- * The view does not own the underlaying memory. Thus it is caller responsibility to ensure
- * that view lifetime is within the lifetime of the underlaying data source/memory.
+ * The view does not own the underlying memory. Thus it is caller responsibility to ensure
+ * that view lifetime is within the lifetime of the underlying data source/memory.
  *
  * Passed by value copies the pointer to the array, not the data.
  */
@@ -214,12 +214,12 @@ public:
 
     /**
      * Construct a new object in-place without destroying old value.
-     * @note This is a dangereous opeartion tha can lead to memory leak if
+     * @note This is a dangerous operation tha can lead to memory leak if
      * used on already initialised storage.
      */
     template<class Q = T, typename...Args>
     std::enable_if_t<!std::is_const<Q>::value, void>
-    _emplace_unintialized(size_type index, Args&&...args) {
+    _emplace_uninitialized(size_type index, Args&&...args) {
 		index = assertIndexInRange(index, size(), "ArrayView.emplace()");
 
         _memory .template sliceFor<T>(index)
@@ -229,9 +229,6 @@ public:
 
     template<typename...Args>
     void emplaceAll(Args&&... args);
-
-//    template<typename F, typename...Args>
-//    void emplaceAllWith(F&& f, Args&&... args);
 
     bool contains(const_reference value) const noexcept {
         return indexOf(value).isSome();

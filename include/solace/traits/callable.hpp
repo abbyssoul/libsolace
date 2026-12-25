@@ -27,7 +27,7 @@
 namespace Solace {
 
 /**
- * Template meta-programming trait to test if an objec is callable.
+ * Template meta-programming trait to test if an object is callable.
  */
 template<typename F, typename...Args>
 struct isCallable {

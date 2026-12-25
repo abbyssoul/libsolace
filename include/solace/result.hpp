@@ -14,7 +14,7 @@
 *  limitations under the License.
 */
 /*******************************************************************************
- * libSolace: Functional alternative to exeption throwing
+ * libSolace: Functional alternative to exception throwing
  *	@file		solace/result.hpp
  ******************************************************************************/
 #pragma once
@@ -81,7 +81,7 @@ inline types::Ok<CleanT> Ok(T&& val) {
 }
 
 /**
- * A specialisation of Ok helper function to construct successful Result<Void, E>
+ * A specialization of Ok helper function to construct successful Result<Void, E>
  * @return type::Ok<T> that can be converted into a successful Result<T, E>
  */
 constexpr None Ok() noexcept {
@@ -184,15 +184,15 @@ struct error_result_wrapper<types::Err<E>> { using type = typename types::Err<E>
 
 /**
  * Result class is a sum type of two values V and E.
- * Type V represents expected value produced by a computation while type E represnts error type produced in case
+ * Type V represents expected value produced by a computation while type E represents error type produced in case
  * of an error to compute.
  * This concept is known as Either<> monad in some functional languages and
  * is inspired by std::Result<> class from Rust lang.
  *
- * Result is desinged to represent a syncronious computation result and in that sense it is always 'set'.
- * Please see Futute types provided by other libraries to represent asynchronious computation result.
+ * Result is designed to represent a synchonous computation result and in that sense it is always 'set'.
+ * Please see Future types provided by other libraries to represent asynchronous computation result.
  *
- * Note: A specialisation of Result<void, Error> is technically equivalent of Optional<Error>
+ * Note: A specialization of Result<void, Error> is technically equivalent of Optional<Error>
  */
 template <typename V, typename E>
 class
@@ -203,7 +203,7 @@ public:
 	using error_type = E;
 
 	static_assert(!std::is_same<V, E>::value,
-				  "Result types must be destinct");
+				  "Result types must be distinct");
 
 	static_assert(!std::is_same<E, void>::value,
 				  "Error type must be non-void");
@@ -467,7 +467,7 @@ public:
     std::enable_if_t<std::is_same<void, R>::value, Result<void, E>>
     then(F&& f) {
         if (isOk()) {
-            // TODO(abbyssoul): Handle exeptions and convert them into error_type
+            // TODO(abbyssoul): Handle exceptions and convert them into error_type
             f(moveResult());
 
             return Result<void, E>{none};
@@ -739,7 +739,7 @@ public:
 
 
 
-    /// Template helper to deduce approaproate return type based on the Completion handler return type.
+    // / Template helper to deduce appropriate return type based on the Completion handler return type.
     template<typename F,
              typename R = std::invoke_result_t<F>
              >

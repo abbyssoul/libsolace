@@ -30,7 +30,7 @@ namespace Solace {
 
 
 /* View into a fixed-length raw memory buffer which allows mutation of the undelaying data.
- * A very thin abstruction on top of raw memory address - it remembers memory block address and size.
+ * A very thin abstraction on top of raw memory address - it remembers memory block address and size.
  *
  * View has a value semantic and gives a user random access to the undelying memory.
  *
@@ -138,7 +138,7 @@ public:
 
     /**
      * Copy data from this buffer into the given one.
-	 * @param dest [out] Data destination to transer data into.
+	 * @param dest [out] Data destination to transfer data into.
 	 * @return Result: void or an Error
 	 */
 	[[nodiscard]]

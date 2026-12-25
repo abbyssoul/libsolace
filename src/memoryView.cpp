@@ -81,7 +81,7 @@ MemoryView::Lock::~Lock() {
 #endif
 	// NOTE(abbyssoul): What can we do if we failed to unlock?
 //    if ( res < 0) {
-//        // TODO(abbyssoul): shold use ErrnoException
+//        // TODO(abbyssoul): should use ErrnoException
 //        raise<Exception>("failed to unlock the memory buffer");
 //    }
 }

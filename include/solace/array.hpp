@@ -74,7 +74,7 @@ public:
 		: _buffer{mv(rhs._buffer)}
 		, _size{exchange(rhs._size, 0)} {}
 
-	/** Contruct an array of a given size from a memory resource */
+	/** Construct an array of a given size from a memory resource */
 	Array(MemoryResource&& buffer, size_type len)
 		: _buffer{mv(buffer)}
 		, _size{len} {
@@ -183,8 +183,8 @@ public:
 	ArrayView<T const> view() const noexcept { return arrayView<T const>(_buffer.view().slice(0, _size * sizeof(T))); }
 
 	/**
-	 * @brief Get mutalbe view of this array.
-	 * @return Mutalbe view of this array.
+	 * @brief Get mutable view of this array.
+	 * @return Mutable view of this array.
 	 *
 	 * @note The view does not take ownership of the storage. It is user's responsibility
 	 * to make sure that the view return is not used after the array life-time.
@@ -318,7 +318,7 @@ makeArray(MemoryManager& memManager, typename Array<T>::size_type initialSize) {
 		return maybeBuffer.moveError();
 	}
 
-	// Emplce new default constructed values T into a new memory space.
+	// Emplace new default constructed values T into a new memory space.
 	// This may throw if construction of T{} throws
 	initArray(arrayView<T>(maybeBuffer.unwrap().view()));
 
@@ -434,7 +434,7 @@ template <typename T, typename... Args>
 [[nodiscard]]
 Result<Array<T>, Error>
 makeArrayOf(Args&&... args) {
-	// Should be relativily safe to cast: we don't expect > 65k arguments
+	// Should be relatively safe to cast: we don't expect > 65k arguments
 	using size_type		   = typename Array<T>::size_type;
 	auto const arraySize   = narrow_cast<size_type>(sizeof...(args));
 	auto	   maybeBuffer = details::allocateStorage<T>(getSystemHeapMemoryManager(), arraySize);

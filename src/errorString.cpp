@@ -107,31 +107,31 @@ charsStored(int formatted, StringWriter::size_type capacity) noexcept {
 }  // anonymous namespace
 
 StringWriter&
-StringWriter::appendFormated(uint16 value) noexcept {
+StringWriter::appendFormatted(uint16 value) noexcept {
 	_offset += charsStored(snprintf(currentBuffer(), remaining(), "%" PRIu16, value), remaining()); return *this;
 }
 
 StringWriter&
-StringWriter::appendFormated(uint32 value) noexcept {
+StringWriter::appendFormatted(uint32 value) noexcept {
 	_offset += charsStored(snprintf(currentBuffer(), remaining(), "%" PRIu32, value), remaining()); return *this;
 }
 
 StringWriter&
-StringWriter::appendFormated(uint64 value) noexcept {
+StringWriter::appendFormatted(uint64 value) noexcept {
 	_offset += charsStored(snprintf(currentBuffer(), remaining(), "%" PRIu64, value), remaining());
 	return *this;
 }
 
 StringWriter&
-StringWriter::appendFormated(int16 value) noexcept {
+StringWriter::appendFormatted(int16 value) noexcept {
 	_offset += charsStored(snprintf(currentBuffer(), remaining(), "%" PRId16, value), remaining()); return *this;
 }
 StringWriter&
-StringWriter::appendFormated(int32 value) noexcept {
+StringWriter::appendFormatted(int32 value) noexcept {
 	_offset += charsStored(snprintf(currentBuffer(), remaining(), "%" PRId32, value), remaining()); return *this;
 }
 StringWriter&
-StringWriter::appendFormated(int64 value) noexcept {
+StringWriter::appendFormatted(int64 value) noexcept {
 	_offset += charsStored(snprintf(currentBuffer(), remaining(), "%" PRId64, value), remaining());
 	return *this;
 }

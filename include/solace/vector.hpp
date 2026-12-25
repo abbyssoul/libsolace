@@ -199,7 +199,7 @@ public:
 
 
 	/** Removes the last element of the container.
-	 * Last element is destroyed and containter size decremented by one.
+	 * Last element is destroyed and container size decremented by one.
 	 * @note This method modifies container size thus invalidating all iterators.
 	 * @note No exception is thrown if element doesn't throw on destruction.
 	 */
@@ -458,7 +458,7 @@ makeVector(Vector<T> const& other) {
 
 /** Construct a new vector from a C-style array
  * @param memManager Memory manager to use to allocate space for the array.
- * @param carry C-style arrya to copy elements from.
+ * @param carry C-style array to copy elements from.
  * @param size Max number of elements to be stored in a vector. Should be no more then the size of the c-array.
  * @return A newly constructed vector of the required capacity.
  */
@@ -476,7 +476,7 @@ makeVector(MemoryManager& memManager, T const* carray, typename Vector<T>::size_
 }
 
 /** Construct a new vector from a C-style array
- * @param carry C-style arrya to copy elements from.
+ * @param carry C-style array to copy elements from.
  * @param size Max number of elements to be stored in a vector. Should be no more then the size of the c-array.
  * @return A newly constructed vector of the required capacity.
  */

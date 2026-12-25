@@ -16,7 +16,7 @@
 /*******************************************************************************
  * libSolace
  *	@file		solace/details/string_utils.hpp
- *  @brief		Implemenetation details for error string.
+ *  @brief		Implementation details for error string.
  * Note: Not to be included directly.
  ******************************************************************************/
 #pragma once
@@ -108,13 +108,13 @@ struct StringWriter {
 
 	StringWriter& append(StringView data) noexcept;
 
-	StringWriter& appendFormated(int16 value) noexcept;
-	StringWriter& appendFormated(int32 value) noexcept;
-	StringWriter& appendFormated(int64 value) noexcept;
+	StringWriter& appendFormatted(int16 value) noexcept;
+	StringWriter& appendFormatted(int32 value) noexcept;
+	StringWriter& appendFormatted(int64 value) noexcept;
 
-	StringWriter& appendFormated(uint16 value) noexcept;
-	StringWriter& appendFormated(uint32 value) noexcept;
-	StringWriter& appendFormated(uint64 value) noexcept;
+	StringWriter& appendFormatted(uint16 value) noexcept;
+	StringWriter& appendFormatted(uint32 value) noexcept;
+	StringWriter& appendFormatted(uint64 value) noexcept;
 
 	StringWriter& append(const char* value) noexcept;
 

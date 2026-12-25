@@ -66,8 +66,8 @@ public:
     /**
      * Construct a string giving it memory buffer to manage with it's content being interpreted as a string.
      * @param buffer A buffer to take ownership of.
-     * @param stringLen Lenght of the string in writtein into the buffer.
-     * @note The buffer passed must be big enought to hold the string of the given size.
+     * @param stringLen Length of the string in written into the buffer.
+     * @note The buffer passed must be big enough to hold the string of the given size.
      */
 	/*gcc7.2 bug: constexpr*/ String(MemoryResource&& buffer, size_type stringLen) noexcept
 		: _buffer{mv(buffer)}

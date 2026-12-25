@@ -215,9 +215,9 @@ public:
     Result<byte, Error> get(size_type position) const noexcept;
 
     /**
-     * Read data form this buffer and store it into a given destantion.
+     * Read data form this buffer and store it into a given destination.
      * @param dest Buffer to store read data into.
-     * @return Nothing if successfull or an error.
+     * @return Nothing if successful or an error.
      */
 	auto
     read(MutableMemoryView dest) noexcept {

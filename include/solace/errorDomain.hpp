@@ -55,7 +55,7 @@ struct ErrorDomain {
 
 /**
  * Lookup error domain/category by atom value
- * @param categoryId Atom identifing error domain
+ * @param categoryId Atom identifying error domain
  * @return An error domain if one was found.
  */
 Optional<ErrorDomain&> findErrorDomain(AtomValue categoryId) noexcept;

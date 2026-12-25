@@ -14,7 +14,7 @@
 *  limitations under the License.
 */
 /*******************************************************************************
- * libSolace: A OOP view for a heterogenious collection of variable sized elements
+ * libSolace: A OOP view for a heterogenous collection of variable sized elements
  *	@file		solace/variableSpan.hpp
  ******************************************************************************/
 #pragma once
@@ -61,7 +61,7 @@ struct TypedChunkReader {
 		return Ok(size);
 	}
 
-	/// Return the bytes following a prevalidated prefix, including the current payload.
+	/// Return the bytes following a pre-validated prefix, including the current payload.
 	static MemoryView readChunk(MemoryView src, DatumSizeType& chunkSize) {
 		auto	   reader = ByteReader{src};
 		auto const size	  = readSize(reader);
@@ -77,7 +77,7 @@ template<typename T,
 		 EncoderType EncType = EncoderType::Natural>
 struct VariableSpan {
 
-	static_assert(std::is_constructible_v<T, MemoryView>, "Type must be contructable from MemoryView");
+	static_assert(std::is_constructible_v<T, MemoryView>, "Type must be contractable from MemoryView");
 
 	using value_type = T;
 	using size_type = uint16;
@@ -149,7 +149,7 @@ struct VariableSpan {
 
 	constexpr VariableSpan() noexcept = default;
 
-	/// Borrow a prevalidated sequence. Use makeVariableSpan for unchecked input.
+	/// Borrow a pre-validated sequence. Use makeVariableSpan for unchecked input.
 	VariableSpan(size_type nElements, MemoryView data) noexcept
 		: _nElements{nElements}
 		, _data{mv(data)}

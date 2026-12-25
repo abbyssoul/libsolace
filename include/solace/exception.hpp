@@ -16,7 +16,7 @@
 /*******************************************************************************
  * libSolace: Base of exception hierarchy
  *	@file		solace/exception.hpp
- *	@brief		Base exectpion types used by core library
+ *	@brief		Base exception types used by core library
  ******************************************************************************/
 #pragma once
 #ifndef SOLACE_EXCEPTION_HPP
@@ -92,7 +92,7 @@ struct IllegalArgumentException final : public Exception {
 
 
 /**
- * An error type to signal that index value is outsige of acceptable range.
+ * An error type to signal that index value is outside of acceptable range.
 */
 struct IndexOutOfRangeException final : public Exception {
     IndexOutOfRangeException() noexcept;
@@ -168,7 +168,7 @@ private:
 
 
 /**
- * Special case of IOException for attemping to access not yet opened file
+ * Special case of IOException for attempting to access not yet opened file
  */
 struct NotOpen final : public IOException {
     NotOpen() noexcept;

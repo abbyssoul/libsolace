@@ -33,7 +33,7 @@ namespace Solace {
 
 /**
  * Throw an error if an object is in invalid state.
- * This usually indicate internale program logic error.
+ * This usually indicate internal program logic error.
  *
  * @param message Error message to describe invalid state of an object.
  */
@@ -43,7 +43,7 @@ namespace Solace {
 
 /**
  * An action taken when assertion have failed.
- * On system that support it - throws an exception or aborts exectution.
+ * On system that support it - throws an exception or aborts execution.
  * @param tag A tag to identify the assertion that has failed.
  */
 [[noreturn]]
@@ -80,7 +80,7 @@ inline void assertTrue(bool condition) {
 /**
  * Check that a pointer is NULL, throw an exception if it is not.
  * @param ptr A pointer to check.
- * @param message A message content of an excetpion thrown in case of assertion failure.
+ * @param message A message content of an exception thrown in case of assertion failure.
  */
 inline const void* assertNull(const void* ptr, const char* message) {
     assertTrue(ptr == nullptr, message);
@@ -91,7 +91,7 @@ inline const void* assertNull(const void* ptr, const char* message) {
 /**
  * Check that a pointer is not NULL, throw an exception if it is.
  * @param ptr A pointer to check.
- * @param message A message content of an excetpion thrown in case of assertion failure.
+ * @param message A message content of an exception thrown in case of assertion failure.
  */
 inline const void* assertNotNull(const void* ptr, const char* message) {
     assertTrue(ptr != nullptr, message);

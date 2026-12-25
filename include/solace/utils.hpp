@@ -14,7 +14,7 @@
 *  limitations under the License.
 */
 /*******************************************************************************
- * libSolace: Meta progamming utilities.
+ * libSolace: Meta programming utilities.
  *	@file		solace/utils.hpp
  ******************************************************************************/
 #pragma once

@@ -46,12 +46,12 @@ UUID& UUID::swap(UUID& rhs) noexcept {
 
 
 bool UUID::isNull() const noexcept {
-    int summ = 0;
+    int sum = 0;
     for (auto v : _bytes) {
-        summ += v;
+        sum += v;
     }
 
-    return (summ == 0);
+    return (sum == 0);
 }
 
 bool UUID::equals(UUID const& rhs) const noexcept {

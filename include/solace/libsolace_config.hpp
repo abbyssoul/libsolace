@@ -16,7 +16,7 @@
 /*******************************************************************************
  * libSolace: Compile time config
  *	@file		solace/libsolace_config.h
- *	@brief		Platform and compiler specific configuraion.
+ *	@brief		Platform and compiler specific configuration.
  ******************************************************************************/
 #pragma once
 #ifndef SOLACE_COMPILER_CONFIG_HPP

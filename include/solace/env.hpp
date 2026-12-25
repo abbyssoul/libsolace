@@ -31,7 +31,7 @@
 namespace Solace {
 
 /**
- * This class incapsulates access to the process runtime environment variables.
+ * This class encapsulates access to the process runtime environment variables.
  */
 class Env {
 public:

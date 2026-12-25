@@ -25,7 +25,7 @@
 
 namespace Solace {
 
-// TBD: Itreable trait
+// TBD: Iterable trait
 
 }  // namespace Solace
 #endif  // SOLACE_TRAITS_ITERABLE_HPP

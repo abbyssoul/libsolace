@@ -16,7 +16,7 @@
 /*******************************************************************************
  * libSolace
  *	@file		solace/details/array_utils.hpp
- *  @brief		Implemenetation details for collections.
+ *  @brief		Implementation details for collections.
  * Note: Not to be included directly.
  ******************************************************************************/
 #pragma once

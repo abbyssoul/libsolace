@@ -123,7 +123,7 @@ Path::length(StringView delim) const noexcept {
     }
 
     String::size_type len = 0;
-    for (auto const& s : _components) {  // Accomulate:
+    for (auto const& s : _components) {  // Accumulate
         len += (delimLen + s.length());
     }
 

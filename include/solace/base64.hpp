@@ -36,7 +36,7 @@ using Base64DecoderFrame = EncoderFrame<3>;
 /**
  * RFC-4648 compatible Base64 encoder.
  * Encoder is a wrapper around ByteWriter that
- * encodes bytes using Base64 before writing them into destanation buffer.
+ * encodes bytes using Base64 before writing them into destination buffer.
  */
 struct Base64Encoder : public Encoder {
     using Encoder::size_type;

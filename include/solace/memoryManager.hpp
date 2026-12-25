@@ -35,7 +35,7 @@ namespace Solace {
  * The purpose of this interface is to make memory allocation explicit.
  * This enables a fine control over when memory allocation is allowed. For instance for an application to
  * respect the "Power of 10" rules - memory allocation only allowed during initialization phase.
- * Once initialized application should not allocate memory. This class allows for such implimentations.
+ * Once initialized application should not allocate memory. This class allows for such implementations.
  */
 class MemoryManager {
 public:
@@ -89,7 +89,7 @@ public:
     }
 
     /**
-     * @return Maxumum number of bytes that can be allocated
+     * @return Maximum number of bytes that can be allocated
      */
     constexpr size_type limit() const noexcept {
         return _capacity - _size;
@@ -124,7 +124,7 @@ public:
 
     /**
      * Prohibit memory allocations.
-     * Any calls to create to allocate a new memry segment will fail.
+     * Any calls to create to allocate a new memory segment will fail.
      * @see create()
      *
      * FIXME(abbyssoul): Lock must produce lock object
@@ -146,7 +146,7 @@ public:
 protected:
 
     /**
-     * A specialization of memory dispozer used by memory buffer to deallocate memory allocated via this manager.
+     * A specialization of memory disposer used by memory buffer to deallocate memory allocated via this manager.
      */
     class HeapMemoryDisposer : public MemoryResource::Disposer {
     public:
@@ -165,10 +165,10 @@ protected:
 
 private:
 
-    /** Amount of memeory in bytes allocatable by this manager */
+    /** Amount of memory in bytes allocatable by this manager */
     size_type   _capacity;
 
-    /** Amount of memeory in bytes currently allocated by this manager */
+    /** Amount of memory in bytes currently allocated by this manager */
     size_type   _size;
 
     /** */

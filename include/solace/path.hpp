@@ -38,7 +38,7 @@ namespace Solace {
  * Examples of Paths (first 3 with the same '/' as a delimiter):
  * 	* File system path string: /etc/config.json
  * 	* URL path component: /webapp/action/index.html
- * 	* Tree element path: <root>/node x/taget_node
+ * 	* Tree element path: <root>/node x/target_node
  * 	* Web host name also a path: www.blah.example.com
  * 	* Java package name: org.java.AwesomePackages
  *
@@ -50,7 +50,7 @@ namespace Solace {
  * the underlying filesystem representation of a file path.
  * Wherever possible file objects can be created from a file system path,
  * but no direct compatibility is designed.
- * This also implies that functions line noramalize don't do file system travesal,
+ * This also implies that functions line normalize don't do file system traversal,
  * but operate on path string components only.
  */
 class Path {
@@ -151,7 +151,7 @@ public:  // Operation
     }
 
     /**
-     * Move assignement.
+     * Move assignment.
      * @param rhs An object to move content from.
      * @return A reference to this.
      */
@@ -186,7 +186,7 @@ public:  // Operation
     /**
      * Test if the path is absolute.
      *
-     * Asbolute path is the one that starts with the root.
+     * Absolute path is the one that starts with the root.
      * @return True if the path object represents absolute path
      */
     bool isAbsolute() const noexcept;
@@ -200,7 +200,7 @@ public:  // Operation
     bool isRelative() const noexcept;
 
     /**
-     * Get the lenght of the string representation of this path.
+     * Get the length of the string representation of this path.
      *
      * @note: To get the number of components, please @see getComponentsCount
      * @return Size of the string representation of the path in characters.
@@ -279,9 +279,9 @@ public:  // Operation
 
     /** Returns a path that is this path with redundant name elements eliminated.
      * Self reference (usually '.') and parent reference (usually '..') are
-     * considered redundunt elements and in most cases can be removed.
+     * considered redundant elements and in most cases can be removed.
      *
-     * @note The mothod does not consult file system and operates on the string only.
+     * @note The method does not consult file system and operates on the string only.
      * As such it can result in files that don't exist.
      *
      * @return path that is this path with redundant name elements eliminated.

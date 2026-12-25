@@ -33,7 +33,7 @@ namespace Solace {
 
 /**
  * Universally Unique Identifier - as per RFC 4122, eg. unique 128 bit number.
- * UUID is a collection of bytes or a single unique 128bit nubmer.
+ * UUID is a collection of bytes or a single unique 128bit number.
  */
 class UUID {
 public:

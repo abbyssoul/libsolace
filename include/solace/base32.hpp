@@ -37,7 +37,7 @@ using Base32HexDecoderFrame = EncoderFrame<5>;
 /**
  * Encoder: RFC 4648 Encoding with Extended Hex Alphabet
  * Encoder is a wrapper around ByteWriter that
- * encodes bytes using Base32hex encoding before writing them into destanation buffer.
+ * encodes bytes using Base32hex encoding before writing them into destination buffer.
  */
 struct Base32hexEncoder final : public Encoder {
 	using Encoder::size_type;

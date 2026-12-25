@@ -59,7 +59,7 @@ details::ErrorString formatErrono(int errorCode, StringView msgex) {
 	return StringWriter{narrow_cast<StringWriter::size_type>(bufferSize)}
 			.append(msgex)
 			.append("[")
-			.appendFormated(errorCode)
+			.appendFormatted(errorCode)
 			.append("]: ")
 			.append(strerror(errorCode))
 			.build();
@@ -112,13 +112,13 @@ details::ErrorString formatIndexOutOfRangeError(StringView messagePrefix, String
 		writer.append(": ");
 	}
 
-	writer.appendFormated(index);
+	writer.appendFormatted(index);
 	writer.append(" ");
 	writer.append(reason);
 	writer.append(" [");
-	writer.appendFormated(minValue);
+	writer.appendFormatted(minValue);
 	writer.append(", ");
-	writer.appendFormated(maxValue);
+	writer.appendFormatted(maxValue);
 	writer.append(")");
 
 	return writer.build();

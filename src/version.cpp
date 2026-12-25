@@ -69,7 +69,7 @@ Version::toString() const {
 	auto const bufferSize = versionSize + releaseStringSize + buildStringSize + 1;
 	auto maybeBuffer = getSystemHeapMemoryManager().allocate(bufferSize);
 	if (!maybeBuffer) {
-		return String{};  // FIXME: Meybe this is the place to throw
+		return String{};  // FIXME: Maybe this is the place to throw
 	}
 
 	auto sb = StringBuilder{maybeBuffer.moveResult()};

@@ -39,8 +39,8 @@ MemoryManager::MemoryManager(size_type allowedCapacity)
     , _isLocked{false}
     , _disposer(*this)
 {
-    auto const totalAvaliableMemory = getPageSize() * getNbPages();
-    assertTrue(_capacity < totalAvaliableMemory, "allowedCapacity can't be more then total system's memory");
+    auto const totalAvailableMemory = getPageSize() * getNbPages();
+    assertTrue(_capacity < totalAvailableMemory, "allowedCapacity can't be more then total system's memory");
 }
 
 
