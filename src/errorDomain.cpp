@@ -18,27 +18,25 @@
  *	@brief		Implementation of the Error Domain
  ******************************************************************************/
 #include "solace/errorDomain.hpp"
+#include "solace/inplaceVector.hpp"
 
 
 using namespace Solace;
 
 namespace {
 
-struct Registry {
-	struct Entry {
-		AtomValue	 category;
-		ErrorDomain* domain;
-	};
-
-	static constexpr uint32 Capacity = 128;
-	Entry					entries[Capacity]{};
-	uint32					count{};
+struct Entry {
+	AtomValue	 category;
+	ErrorDomain* domain;
 };
+
+using Registry = InplaceVector<Entry, 128>;
 
 Registry&
 registry() noexcept {
 	// Other translation units register their domains during static initialization.
 	static Registry instance{};
+
 	return instance;
 }
 
@@ -48,26 +46,25 @@ registry() noexcept {
 uint32
 Solace::registerErrorDomain(AtomValue categoryId, ErrorDomain& domain) noexcept {
 	auto& map = registry();
-	for (uint32 i = 0; i < map.count; ++i) {
-		auto const& entry = map.entries[i];
+	for (uint32 i = 0; i < map.size(); ++i) {
+		auto const& entry = map[i];
 		if (entry.category == categoryId) {
 			return entry.domain == &domain ? i + 1 : 0;
 		}
 	}
 
-	if (map.count == Registry::Capacity) {
+	if (!map.emplace_back(Entry{categoryId, &domain})) {
 		return 0;
 	}
-	map.entries[map.count] = {categoryId, &domain};
-	return ++map.count;
+
+	return narrow_cast<uint32>(map.size());
 }
 
 
 Optional<ErrorDomain&>
 Solace::findErrorDomain(AtomValue categoryId) noexcept {
 	auto const& map = registry();
-	for (uint32 i = 0; i < map.count; ++i) {
-		auto const& entry = map.entries[i];
+	for (auto const& entry : map) {
 		if (entry.category == categoryId) {
 			return Optional<ErrorDomain&>{std::ref(*entry.domain)};
 		}

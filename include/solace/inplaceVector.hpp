@@ -38,12 +38,17 @@ namespace Solace {
 
 namespace detail {
 
+struct Empty {};
+
+
 /// Inline storage for up to N elements of T, trivially destructible when T is.
 template <typename T, size_t N, bool = std::is_trivially_destructible_v<T>>
 struct InplaceVectorStorage {
 	using size_type = typename ArrayView<T>::size_type;
 
-	constexpr InplaceVectorStorage() noexcept = default;
+	constexpr InplaceVectorStorage() noexcept
+		: _empty{}
+	{}
 	~InplaceVectorStorage() noexcept = default;
 
 	InplaceVectorStorage(InplaceVectorStorage const&) = delete;
@@ -69,6 +74,14 @@ struct InplaceVectorStorage {
 		return elem(0);
 	}
 
+	T* endPtr() noexcept {
+		return dataPtr() + _size;
+	}
+
+	T const* endPtr() const noexcept {
+		return dataPtr() + _size;
+	}
+
 	void popLast() noexcept {
 		if (_size > 0) {
 			--_size;
@@ -80,7 +93,10 @@ struct InplaceVectorStorage {
 	}
 
 	size_type			_size{0};
-	alignas(T) byte		_storage[N * sizeof(T)];
+	union {
+		Empty			_empty;
+		alignas(T) byte	_storage[N * sizeof(T)];
+	};
 };
 
 
@@ -88,7 +104,9 @@ template <typename T, size_t N>
 struct InplaceVectorStorage<T, N, false> {
 	using size_type = typename ArrayView<T>::size_type;
 
-	constexpr InplaceVectorStorage() noexcept = default;
+	constexpr InplaceVectorStorage() noexcept
+		: _empty{}
+	{}
 
 	~InplaceVectorStorage() noexcept(std::is_nothrow_destructible_v<T>) {
 		destroyAll();
@@ -117,6 +135,14 @@ struct InplaceVectorStorage<T, N, false> {
 		return elem(0);
 	}
 
+	T* endPtr() noexcept {
+		return dataPtr() + _size;
+	}
+
+	T const* endPtr() const noexcept {
+		return dataPtr() + _size;
+	}
+
 	void popLast() noexcept(std::is_nothrow_destructible_v<T>) {
 		if (_size > 0) {
 			--_size;
@@ -131,7 +157,10 @@ struct InplaceVectorStorage<T, N, false> {
 	}
 
 	size_type			_size{0};
-	alignas(T) byte		_storage[N * sizeof(T)];
+	union {
+		Empty			_empty;
+		alignas(T) byte	_storage[N * sizeof(T)];
+	};
 };
 
 
@@ -148,6 +177,8 @@ struct InplaceVectorStorage<T, 0, TriviallyDestructible> {
 
 	constexpr T* dataPtr() noexcept { return nullptr; }
 	constexpr T const* dataPtr() const noexcept { return nullptr; }
+	constexpr T* endPtr() noexcept { return nullptr; }
+	constexpr T const* endPtr() const noexcept { return nullptr; }
 	constexpr void popLast() noexcept {}
 	constexpr void destroyAll() noexcept {}
 
@@ -334,8 +365,8 @@ public:
 	const_iterator begin() const noexcept { return data(); }
 
 	/// @return Iterator past the last live element.
-	Iterator end() noexcept { return data() + this->_size; }
-	const_iterator end() const noexcept { return data() + this->_size; }
+	Iterator end() noexcept { return this->endPtr(); }
+	const_iterator end() const noexcept { return this->endPtr(); }
 
 	/// @return Element at index, raising IndexOutOfRangeException if index >= size().
 	reference operator[] (size_type index) { return view()[index]; }
