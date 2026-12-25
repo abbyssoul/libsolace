@@ -18,6 +18,29 @@ standards remove, such as `std::result_of`: use `std::invoke_result_t`.
 Older code doesn't always follow these rules. Write new and changed code to these conventions, and don't
 restyle code you aren't otherwise changing.
 
+## Library design principles
+
+The calling application (the driver) owns resources and process policy. Reusable code must work on
+embedded targets where there may be no console or process to exit.
+
+1. **Make memory use explicit.** Borrow caller storage or take a memory manager for allocation.
+   Use `Solace::Array<T>` for a fixed element count, even when the count is known only at run time.
+   If only the upper bound is known, use a fixed-capacity container such as `Solace::Vector<T>`
+   and report exhaustion. Never grow storage implicitly.
+2. **Let the driver own threads.** Never spawn private workers. Run on caller threads or accept a
+   driver-supplied thread factory or, preferably, a fixed-size pool. The driver sets the limit through
+   configuration or the command line and controls creation, shutdown and joining. Stay within that
+   budget even under load.
+3. **Return control to the driver.** Only the application decides when to start or exit. Report errors
+   and requests to stop through a result or callback. Never call `exit`, `_Exit`, `quick_exit`, `abort`,
+   `std::terminate` or an equivalent from library code.
+4. **Let the driver choose where output goes.** Send diagnostics through a logging interface supplied
+   by the driver. Stay silent without one. Treat direct prints (`printf`, `std::cout`, `std::cerr`,
+   `std::clog` and similar) as leftover debugging. Return formatted data or write it to a destination
+   the caller provides.
+
+Keep allocation visible even when constructing diagnostics or converting a value to a string.
+
 ## Formatting
 
 [`.clang-format`](../.clang-format) is the authority on layout. Run it on the code you change. Put
