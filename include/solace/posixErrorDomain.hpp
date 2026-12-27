@@ -30,7 +30,7 @@ namespace Solace {
 
 /** Default category of errors.
  * Errors in this category represent 'implementation' errors,
- * not related to underlaying operating system or hardware the process is running on.
+ * not related to underlying operating system or hardware the process is running on.
  */
 inline constexpr AtomValue DefaultCategory = atom("default");
 
