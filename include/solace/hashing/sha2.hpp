@@ -23,6 +23,7 @@
 #define SOLACE_HASHING_SHA2_HPP
 
 
+#include "solace/byteBuffer.hpp"
 #include "solace/hashing/digestAlgorithm.hpp"
 
 
@@ -37,6 +38,9 @@ class Sha256 final :
         public HashingAlgorithm {
 public:
     using HashingAlgorithm::size_type;
+
+	static constexpr size_t DigestSize = 32;  //!< Bytes of a digest
+	using Digest = ByteBuffer<DigestSize>;
 
     struct State {
         uint32  total[2];
@@ -74,6 +78,12 @@ public:
      * @return An array of bytes representing message digest.
      */
     MessageDigest digest() override;
+
+	/**
+	 * Complete the hash computation like digest(), but without allocating memory.
+	 * @return The message digest.
+	 */
+	Digest finish() noexcept;
 
 private:
 

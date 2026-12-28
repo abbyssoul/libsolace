@@ -42,6 +42,7 @@ set(TEST_SOURCE_FILES
         hashing/test_murmur3.cpp
         hashing/test_sha1.cpp
         hashing/test_sha256.cpp
+        hashing/test_hmac.cpp
         hashing/test_sha3.cpp
         )
 
@@ -55,6 +56,9 @@ target_link_libraries(test_${PROJECT_NAME}
     GTest::gtest
     $<$<PLATFORM_ID:Linux>:rt>
     )
+
+# Private headers of the library sources: the two ways to compute SHA-256 are compared.
+target_include_directories(test_${PROJECT_NAME} PRIVATE ${PROJECT_SOURCE_DIR}/src)
 
 # Windows has no RPATH: put the library DLL next to the test so the loader finds it.
 # A missing DLL raises a "DLL not found" system dialog, which blocks forever on a CI runner.

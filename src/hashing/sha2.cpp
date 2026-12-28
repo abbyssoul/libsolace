@@ -21,6 +21,7 @@
 #include "solace/hashing/sha2.hpp"
 
 #include "hashing/blockHash.hpp"
+#include "hashing/sha256Blocks.hpp"
 
 
 using namespace Solace;
@@ -42,7 +43,7 @@ static const StringLiteral SHA_256_NAME = "SHA256";
 #define SIG1(x) (ROTRIGHT(x, 17) ^ ROTRIGHT(x, 19) ^ ((x) >> 10))
 
 /**************************** VARIABLES *****************************/
-static const uint32 K[64] = {
+uint32 const Solace::hashing::block::Sha256Constants[64] = {
     0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
     0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
     0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
@@ -52,6 +53,8 @@ static const uint32 K[64] = {
     0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
     0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2
 };
+
+static constexpr auto const& K = Solace::hashing::block::Sha256Constants;
 
 /*********************** FUNCTION DEFINITIONS ***********************/
 #define  SHR(x, n) ((x & 0xFFFFFFFF) >> n)
@@ -81,14 +84,14 @@ static const uint32 K[64] = {
 
 
 SOLACE_NO_SANITIZE("unsigned-integer-overflow")
-void sha256_process(Sha256::State& ctx, byte const data[64]) {
+void
+Solace::hashing::block::sha256Portable(uint32 (&state)[8], byte const* data) noexcept {
     uint32 temp1, temp2, W[64];
     uint32 A[8];
     uint32 i;
 
-//    memcpy(A, ctx.state, 8 * sizeof(A));
     for (i = 0; i < 8; ++i) {
-        A[i] = ctx.state[i];
+        A[i] = state[i];
     }
 
 #if defined(SOLACE_SHA256_SMALLER)
@@ -134,14 +137,24 @@ void sha256_process(Sha256::State& ctx, byte const data[64]) {
 #endif /* SOLACE_SHA256_SMALLER */
 
     for (i = 0; i < 8; ++i) {
-        ctx.state[i] += A[i];
+        state[i] += A[i];
     }
 }
 
 
-void sha256_update(Sha256::State& ctx, const byte input[], Sha256::size_type ilen) {
+static block::Sha256Function
+fastestSha256() noexcept {
+	auto const instructions = block::findSha256Instructions();
+
+	return instructions ? instructions : &block::sha256Portable;
+}
+
+
+static void
+sha256_update(Sha256::State& ctx, byte const* input, Sha256::size_type ilen) noexcept {
+	static auto const process = fastestSha256();
 	block::bufferBlocks(ctx.total, ctx.buffer, input, ilen, [&ctx](byte const* chunk) {
-		sha256_process(ctx, chunk);
+		process(ctx.state, chunk);
 	});
 }
 
@@ -185,13 +198,21 @@ HashingAlgorithm& Sha256::update(MemoryView input) {
 }
 
 
-MessageDigest Sha256::digest() {
+Sha256::Digest
+Sha256::finish() noexcept {
 	block::appendPaddingAndLength<true>(_state.total, [this](byte const* data, auto size) {
 		sha256_update(_state, data, size);
 	});
 
-	byte result[32];
+	byte result[DigestSize];
 	block::storeWords<true>(result, _state.state);
 
-	return MessageDigest{wrapMemory(result)};
+	return Digest{wrapMemory(result)};
+}
+
+
+MessageDigest Sha256::digest() {
+	auto const result = finish();
+
+	return MessageDigest{result.data()};
 }

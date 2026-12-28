@@ -20,7 +20,11 @@
 #include <solace/hashing/sha2.hpp>  // Class being tested
 #include <solace/output_utils.hpp>
 
+#include "hashing/sha256Blocks.hpp"
+
 #include <gtest/gtest.h>
+
+#include <vector>
 
 using namespace Solace;
 using namespace Solace::hashing;
@@ -104,4 +108,56 @@ TEST(TestHashingSHA256, updateFromByteReaderAndIterateDigest) {
 		EXPECT_EQ(expected[idx++], b);
 	}
 	EXPECT_EQ(sizeof(expected), idx);
+}
+
+
+TEST(TestHashingSHA256, finishIsTheSameAsDigest) {
+	Sha256 one;
+	Sha256 other;
+	char const message[] = "abc";
+	one.update(wrapMemory(message, sizeof(message) - 1));
+	other.update(wrapMemory(message, sizeof(message) - 1));
+
+	EXPECT_EQ(one.digest().view(), other.finish().data());
+}
+
+TEST(TestHashingSHA256, hashMillionLettersInUnevenParts) {
+	Sha256 hash;
+	std::vector<char> const letters(1000, 'a');
+	size_t hashed = 0;
+	for (size_t part = 1; hashed < 1000000; part = (part * 7) % 997 + 1) {
+		auto const size = (part < 1000000 - hashed) ? part : 1000000 - hashed;
+		hash.update(wrapMemory(letters.data(), size));
+		hashed += size;
+	}
+
+	EXPECT_EQ(std::initializer_list<byte>({0xcd, 0xc7, 0x6e, 0x5c, 0x99, 0x14, 0xfb, 0x92,
+										   0x81, 0xa1, 0xc7, 0xe2, 0x84, 0xd7, 0x3e, 0x67,
+										   0xf1, 0x80, 0x9a, 0x48, 0xa4, 0x97, 0x20, 0x0e,
+										   0x04, 0x6d, 0x39, 0xcc, 0xc7, 0x11, 0x2c, 0xd0}),
+			  hash.digest());
+}
+
+// Sha256 only uses one of them, so without this the other one would not be tested.
+TEST(TestHashingSHA256, processorInstructionsGiveTheSameAsPortableCode) {
+	auto const instructions = block::findSha256Instructions();
+	if (!instructions) {
+		GTEST_SKIP() << "This processor has no instructions for SHA-256";
+	}
+
+	uint32 expected[8] = {1, 2, 3, 4, 5, 6, 7, 8};
+	uint32 state[8]    = {1, 2, 3, 4, 5, 6, 7, 8};
+	uint32 random      = 1;
+	for (int i = 0; i < 10000; ++i) {
+		byte data[64];
+		for (auto& value : data) {
+			random = random * 1664525U + 1013904223U;
+			value  = static_cast<byte>(random >> 24);
+		}
+		block::sha256Portable(expected, data);
+		instructions(state, data);
+		for (int word = 0; word < 8; ++word) {
+			ASSERT_EQ(expected[word], state[word]) << "block " << i << ", word " << word;
+		}
+	}
 }
