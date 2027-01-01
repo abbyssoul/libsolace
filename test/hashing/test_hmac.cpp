@@ -66,7 +66,7 @@ TEST(TestHmacSha256, signsAsTheStandardSays) {
 	struct {
 		std::string key;
 		std::string message;
-		char const* tag;
+		char const* tag{nullptr};
 	} const cases[] = {
 		{std::string(20, '\x0b'),
 		 "Hi There",
