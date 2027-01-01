@@ -163,6 +163,8 @@ target_link_libraries(my_app PRIVATE libsolace::libsolace)
 
 ## Contributing
 
+For servers built with it, see [what it takes to serve a million clients](docs/million-clients.md) and how to test that.
+
 See [the contribution guide](CONTRIBUTING.md), [coding conventions](docs/coding_convention.md)
 and [release instructions](packaging/conan-center/README.md). After configuring, run
 `make codecheck` for cpplint and Cppcheck and `make doc` for Doxygen HTML under `docs/html/`.
